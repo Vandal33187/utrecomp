@@ -1,0 +1,249 @@
+/* file screens, 1000dp wide under the logo */
+.file-panel
+{
+	position: absolute;
+	left: 50%;
+	top: 269dp;
+	width: 1096dp;
+	height: 632dp;
+	margin-left: -548dp;
+	font-family: Chiaro;
+	font-weight: bold;
+	color: #fff2cd;
+	font-effect: shadow(0dp 2dp #080509cf);
+}
+
+.board
+{
+	position: absolute;
+	left: -16dp;
+	top: -16dp;
+	width: 1128dp;
+	height: 664dp;
+	pointer-events: none;
+}
+
+.heading
+{
+	position: relative;
+	text-align: center;
+	font-size: 44dp;
+	line-height: 62dp;
+	margin: 29dp 0 21dp;
+}
+
+.sub
+{
+	position: relative;
+	font-size: 28dp;
+	text-align: center;
+	line-height: 40dp;
+	margin-top: 26dp;
+}
+
+.card, .command, .key
+{
+	position: relative;
+}
+
+.surface
+{
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.surface.lit
+{
+	opacity: 0;
+}
+
+.card .lit
+{
+	transition: opacity 0.10s cubic-out;
+}
+
+.on .lit { opacity: 1; }
+
+.card
+{
+	width: 1000dp;
+	height: 144dp;
+	margin: 0 auto 22dp;
+}
+
+.card .surface
+{
+	top: -16dp;
+	left: -16dp;
+	width: 1032dp;
+	height: 176dp;
+}
+
+.card-num
+{
+	position: absolute;
+	left: 20dp;
+	width: 104dp;
+	top: 0;
+	line-height: 144dp;
+	text-align: center;
+	font-family: Matisse;
+	font-size: 63dp;
+	color: #382311;
+	font-effect: shadow(0dp 2dp #ffefafaa);
+}
+
+.card-main
+{
+	position: absolute;
+	left: 156dp;
+	top: 0;
+	width: 430dp;
+	height: 144dp;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+}
+
+.card-name
+{
+	font-size: 42dp;
+	line-height: 55dp;
+	letter-spacing: 1dp;
+	color: #fffaf1;
+}
+
+.area
+{
+	font-size: 26dp;
+	line-height: 39dp;
+	color: #d9cba7;
+}
+
+.on .area { color: #ffeec0; }
+
+.card-hearts
+{
+	position: absolute;
+	right: 42dp;
+	top: 34dp;
+}
+
+.card-hearts.double { top: 17dp; }
+.heart-line
+{
+	display: flex;
+	justify-content: flex-end;
+}
+
+.card-hearts img
+{
+	width: 30dp;
+	height: 30dp;
+	margin-left: 1dp;
+}
+
+.card-stats
+{
+	position: absolute;
+	right: 42dp;
+	top: 80dp;
+	height: 36dp;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	font-size: 28dp;
+	line-height: 36dp;
+	color: #fffaf1;
+}
+
+.card-stats img { width: 30dp; height: 30dp; margin-right: 6dp; }
+.deaths { font-size: 23dp; margin-right: 28dp; color: #dbcdae; }
+
+.vacancy
+{
+	position: absolute;
+	width: 100%;
+	top: 0;
+	font-size: 34dp;
+	line-height: 144dp;
+	text-align: center;
+	color: #d4c9ae;
+}
+.on .vacancy { color: #fff8dc; }
+
+/* corners that glide between the files, buttons and keys, sized from code */
+#cursor img { display: none; position: absolute; pointer-events: none; }
+#cursor.shown img { display: block; }
+
+.detail { top: 350dp; height: 466dp; }
+.detail .board { height: 498dp; }
+.detail .heading { margin: 34dp 0 22dp; }
+.detail .actions
+{
+	position: absolute;
+	top: 338dp;
+	width: 100%;
+	display: flex;
+	justify-content: center;
+}
+
+.command, .key
+{
+	text-align: center;
+	font-size: 33dp;
+	font-weight: bold;
+}
+
+.command
+{
+	width: 220dp;
+	height: 72dp;
+	line-height: 72dp;
+	margin: 0 12dp;
+}
+
+.label { position: relative; }
+.on .label { color: #30200c; font-effect: shadow(0dp 1dp #fffde093); }
+.danger.on .label { color: #821f14; }
+
+.name-display, .key-row
+{
+	position: relative;
+	display: flex;
+	justify-content: center;
+}
+
+.name-display { margin-bottom: 32dp; }
+.char
+{
+	width: 62dp;
+	height: 70dp;
+	line-height: 70dp;
+	margin: 0 5dp;
+	text-align: center;
+	font-size: 45dp;
+	color: #ffffff;
+	background-color: #08070488;
+	border-bottom: 3dp #a48f61;
+}
+.char.next { background-color: #524021; border-bottom-color: #ffde64; }
+.key-row { margin-bottom: 8dp; }
+.key
+{
+	width: 76dp;
+	height: 64dp;
+	line-height: 64dp;
+	margin: 0 4dp;
+}
+.key.wide { width: 177dp; font-size: 27dp; }
+.key.latched .label, .key.accent .label { color: #ffdc74; }
+.key.on .label { color: #30200c; }
+.key.latched .label { text-decoration: underline; }
+
+.files .heading { font-effect: outline(1dp #120d11cc), glow(2dp 9dp 0dp 2dp #000000e0); }
+.files .card { margin-bottom: 34dp; }

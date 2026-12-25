@@ -1,0 +1,448 @@
+<rml>
+	<head>
+		<title>HUD</title>
+		<link type="text/rcss" href="rml.rcss"/>
+		<style>
+			body
+			{
+				/* display only, the mouse goes through it */
+				pointer-events: none;
+				width: 100%;
+				height: 100%;
+			}
+
+			#hearts
+			{
+				position: absolute;
+				left: 34dp;
+				top: 30dp;
+			}
+
+			#rupees
+			{
+				position: absolute;
+				left: 33dp;
+				/* fixed width, shrink to fit isn't redone when the number changes and the digits wrap */
+				width: 400dp;
+				display: flex;
+				flex-direction: row;
+				align-items: center;
+			}
+
+			#keys
+			{
+				display: flex;
+				flex-direction: row;
+				align-items: center;
+				margin-left: 20dp;
+			}
+
+			#key-icon
+			{
+				width: 32dp;
+				height: 32dp;
+			}
+
+			#boss-key-icon
+			{
+				display: none;
+				width: 30dp;
+				height: 30dp;
+				margin-left: 10dp;
+			}
+
+			/* centered row, inline images would sit on the text baseline below the icon */
+			#rupee-count, #key-count
+			{
+				transform-origin: left center;
+				display: flex;
+				flex-direction: row;
+				align-items: center;
+				margin-left: 3dp;
+				white-space: nowrap;
+				font-family: LatoLatin;
+				font-weight: bold;
+				font-size: 27dp;
+				line-height: 32dp;
+				color: #ffffff;
+				font-effect: outline(1.5dp #3a280c), shadow(1dp 2dp #1a0e0488);
+			}
+
+			/* 44dp tall digit with about 4dp around it for the outline and another 4dp on the right for the shadow, as wide
+			   as its own shape. The negative margin overlaps that padding so they sit a few dp apart. */
+			.digit-img
+			{
+				display: block;
+				height: 52dp;
+				margin-right: -11dp;
+				image-color: #ffffff;
+			}
+
+			.prompt
+			{
+				position: absolute;
+				/* like the rupees, the pill still hugs the word */
+				width: 600dp;
+				display: flex;
+				flex-direction: row;
+				visibility: hidden;
+			}
+
+			/* one piece so the button and word fade together */
+			.prompt-pill
+			{
+				display: flex;
+				flex-direction: row;
+				align-items: center;
+				padding: 2dp 20dp 2dp 8dp;
+				border-radius: 22dp;
+				background-color: #2a1a06d0;
+				border: 1.5dp #f0c45e;
+			}
+
+			.prompt-button
+			{
+				margin-right: 8dp;
+				font-family: promptfont;
+				font-size: 32dp;
+				line-height: 36dp;
+				color: #ffffff;
+				font-effect: shadow(0dp 2dp #00000099);
+			}
+
+			.prompt-label
+			{
+				white-space: nowrap;
+				font-family: LatoLatin;
+				font-weight: bold;
+				font-size: 23dp;
+				line-height: 36dp;
+				color: #ffffff;
+			}
+
+			/* Minimap in the bottom right at 3.5 times the game's size, see ui_hud_map.cpp.
+			   The toast moves up over it. */
+			#minimap
+			{
+				position: absolute;
+				right: 34dp;
+				bottom: 34dp;
+				width: 336dp;
+				height: 297.5dp;
+				transform-origin: right bottom;
+				display: none;
+			}
+
+			#minimap-room, #minimap-shadow
+			{
+				position: absolute;
+				left: 0dp;
+				top: 0dp;
+				width: 336dp;
+				height: 297.5dp;
+				image-color: #b8f2ff;
+				visibility: hidden;
+			}
+
+			#minimap-room.terrain
+			{
+				image-color: #ffffff;
+			}
+
+			/* same image darkened and offset down a bit so it reads over a bright room */
+			#minimap-shadow
+			{
+				left: 3dp;
+				top: 3dp;
+				image-color: #000000a0;
+			}
+
+			.minimap-mark
+			{
+				position: absolute;
+				width: 20dp;
+				height: 20dp;
+				margin-left: -10dp;
+				margin-top: -10dp;
+			}
+
+			.minimap-arrow
+			{
+				position: absolute;
+				left: 0dp;
+				top: 0dp;
+				width: 30dp;
+				height: 30dp;
+				margin-left: -15dp;
+				margin-top: -15dp;
+				visibility: hidden;
+			}
+
+			/* the game's colors for Link and the entrance */
+			#minimap-link
+			{
+				image-color: #f2e65a;
+			}
+
+			#minimap-start
+			{
+				image-color: #e2483c;
+			}
+
+			#buttons
+			{
+				position: absolute;
+				right: 34dp;
+				top: 24dp;
+				width: 176dp;
+				height: 121dp;
+			}
+
+			.slot
+			{
+				position: absolute;
+				width: 64dp;
+				height: 64dp;
+			}
+
+			/* the disc image has a quarter of its size around it for the shadow */
+			.slot .disc
+			{
+				position: absolute;
+				left: -8dp;
+				top: -8dp;
+				width: 80dp;
+				height: 80dp;
+			}
+
+			.slot .item
+			{
+				position: absolute;
+				left: 7dp;
+				top: 7dp;
+				width: 50dp;
+				height: 50dp;
+			}
+
+			/* bound button just inside the top of the ring, pale with a heavy outline like the 3DS version */
+			.slot .bind
+			{
+				position: absolute;
+				left: 17dp;
+				top: -12dp;
+				width: 30dp;
+				text-align: center;
+				white-space: nowrap;
+				font-family: promptfont;
+				font-size: 24dp;
+				line-height: 30dp;
+				color: #fbf6d8;
+				font-effect: outline(2.5dp #000000);
+			}
+
+			.slot .ammo
+			{
+				position: absolute;
+				transform-origin: right bottom;
+				right: -3dp;
+				bottom: -11dp;
+				width: 64dp;
+				display: flex;
+				flex-direction: row;
+				justify-content: flex-end;
+				font-family: LatoLatin;
+				font-weight: bold;
+				font-size: 26dp;
+				color: #ffffff;
+				font-effect: outline(1.5dp #3a280c), shadow(1dp 2dp #1a0e0488);
+			}
+
+			.slot .ammo .digit-img
+			{
+				height: 36dp;
+				margin-right: -7dp;
+			}
+
+			.slot .ammo .digit-img:last-child
+			{
+				margin-right: 0dp;
+			}
+
+			#c-left
+			{
+				left: 0dp;
+				top: 0dp;
+			}
+
+			#c-right
+			{
+				left: 112dp;
+				top: 0dp;
+			}
+
+			#c-down
+			{
+				left: 56dp;
+				top: 46dp;
+			}
+
+			#reticle
+			{
+				position: absolute;
+				width: 0;
+				height: 0;
+				visibility: hidden;
+			}
+
+			/* marker over targetable actors, placed and sized from code. It squashes toward its tip. */
+			#attention
+			{
+				position: absolute;
+				visibility: hidden;
+				transform-origin: 50% 85%;
+			}
+
+			#reticle .arrow
+			{
+				position: absolute;
+				left: -36dp;
+				top: -36dp;
+				width: 72dp;
+				height: 72dp;
+				transform-origin: 50% 50%;
+			}
+
+			/* each piece is its glow with the core over it, tinted separately */
+			#reticle img, #attention img
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+
+			/* shop cursor on a shelf item, placed and sized from code, see ui_hud_shop.cpp */
+			#shop-cursor
+			{
+				position: absolute;
+				visibility: hidden;
+				box-sizing: border-box;
+				border: 5dp #f0c45e;
+				border-radius: 12dp;
+				transform-origin: 50% 50%;
+			}
+
+			/* look along the shelves prompts, on the sides halfway down */
+			.shop-prompt
+			{
+				position: absolute;
+				top: 50%;
+				margin-top: -22dp;
+				width: 300dp;
+				display: flex;
+				flex-direction: row;
+				visibility: hidden;
+			}
+
+			#shop-left
+			{
+				left: 34dp;
+				justify-content: flex-start;
+			}
+
+			#shop-right
+			{
+				right: 34dp;
+				justify-content: flex-end;
+			}
+
+			.shop-prompt .prompt-pill
+			{
+				padding: 2dp 14dp;
+			}
+
+			.shop-prompt .prompt-button
+			{
+				margin-right: 0;
+			}
+
+			.shop-chevron
+			{
+				font-family: LatoLatin;
+				font-weight: bold;
+				font-size: 30dp;
+				line-height: 36dp;
+				color: #f0c45e;
+			}
+
+			#shop-left .shop-chevron
+			{
+				margin-right: 8dp;
+			}
+
+			#shop-right .shop-chevron
+			{
+				margin-left: 8dp;
+			}
+
+			.heart
+			{
+				position: absolute;
+				width: 36dp;
+				height: 36dp;
+				transform-origin: 50% 50%;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="shop-cursor"></div>
+		<div class="shop-prompt" id="shop-left">
+			<div class="prompt-pill"><div class="shop-chevron">‹</div><div class="prompt-button" id="shop-left-button"></div></div>
+		</div>
+		<div class="shop-prompt" id="shop-right">
+			<div class="prompt-pill"><div class="prompt-button" id="shop-right-button"></div><div class="shop-chevron">›</div></div>
+		</div>
+		<div id="attention"><img class="glow"/><img class="core"/></div>
+		<div id="reticle">
+			<div class="arrow"><img class="glow"/><img class="core"/></div>
+			<div class="arrow"><img class="glow"/><img class="core"/></div>
+			<div class="arrow"><img class="glow"/><img class="core"/></div>
+			<div class="arrow"><img class="glow"/><img class="core"/></div>
+		</div>
+		<div class="prompt" id="action">
+			<div class="prompt-pill">
+				<div class="prompt-button" id="action-button"></div>
+				<div class="prompt-label" id="action-label"></div>
+			</div>
+		</div>
+		<div class="prompt" id="target">
+			<div class="prompt-pill">
+				<div class="prompt-button" id="target-button"></div>
+				<div class="prompt-label" id="target-label"></div>
+			</div>
+		</div>
+		<div id="hearts"></div>
+		<div id="buttons">
+			<div class="slot" id="c-left"><img class="disc"/><img class="item"/><div class="bind"></div><div class="ammo"></div></div>
+			<div class="slot" id="c-down"><img class="disc"/><img class="item"/><div class="bind"></div><div class="ammo"></div></div>
+			<div class="slot" id="c-right"><img class="disc"/><img class="item"/><div class="bind"></div><div class="ammo"></div></div>
+		</div>
+		<div id="rupees">
+			<img id="rupee-icon"/>
+			<div id="rupee-count"></div>
+			<div id="keys">
+				<img id="key-icon"/>
+				<div id="key-count"></div>
+				<img id="boss-key-icon"/>
+			</div>
+		</div>
+		<div id="minimap">
+			<img id="minimap-shadow"/>
+			<img id="minimap-room"/>
+			<div id="minimap-marks"></div>
+			<img class="minimap-arrow" id="minimap-start"/>
+			<img class="minimap-arrow" id="minimap-link"/>
+		</div>
+	</body>
+</rml>

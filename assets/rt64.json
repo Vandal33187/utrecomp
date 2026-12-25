@@ -1,0 +1,16 @@
+{
+    "configuration": {
+        "configurationVersion": 3,
+        "autoPath": "rt64",
+        "defaultOperation": "stream",
+        "defaultShift": "half",
+        "hashVersion": 5
+    },
+    "textures": [
+        {
+            "path": "ui_textures/item_2C.png",
+            "hashes": {"rt64": "bbd221d9eb110d28", "rice": ""},
+            "operation": "preload"
+        }
+    ]
+}

@@ -1,0 +1,322 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fc06930..18f621f 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -66,6 +66,11 @@ else()
+     endif()
+ endif()
+ 
++# When cross compiling, the dxc picked above won't run on the build machine
++if (CMAKE_CROSSCOMPILING AND DEFINED RT64_HOST_DXC)
++    set (DXC ${RT64_HOST_DXC})
++endif()
++
+ set(ZSTD_LEGACY_SUPPORT OFF)
+ set(ZSTD_BUILD_STATIC ON)
+ set(ZSTD_BUILD_SHARED OFF)
+@@ -137,7 +142,7 @@ function(build_shader_msl_impl TARGETOBJ FILENAME TARGET_NAME OUTNAME)
+             COMMAND spirv_cross_msl ${OUTNAME}.spv ${OUTNAME}.metal
+             DEPENDS ${OUTNAME}.spv spirv_cross_msl)
+     add_custom_command(OUTPUT ${OUTNAME}.ir
+-            COMMAND xcrun -sdk macosx metal -o ${OUTNAME}.ir -c ${OUTNAME}.metal $<$<CONFIG:Debug>:-frecord-sources>
++            COMMAND xcrun -sdk macosx metal -std=macos-metal2.3 -mmacosx-version-min=11.0 -o ${OUTNAME}.ir -c ${OUTNAME}.metal $<$<CONFIG:Debug>:-frecord-sources>
+             DEPENDS ${OUTNAME}.metal)
+     add_custom_command(OUTPUT ${OUTNAME}.metallib
+             COMMAND xcrun -sdk macosx metallib ${OUTNAME}.ir -o ${OUTNAME}.metallib
+diff --git a/src/apple/rt64_apple.h b/src/apple/rt64_apple.h
+index 6fd8860..3e31a34 100644
+--- a/src/apple/rt64_apple.h
++++ b/src/apple/rt64_apple.h
+@@ -35,4 +35,7 @@ public:
+ 
+     // Toggle fullscreen
+     void toggleFullscreen();
++
++    // Whether the window is in fullscreen right now, it can leave it without being asked to
++    bool isFullscreen() const;
+ };
+diff --git a/src/apple/rt64_apple.mm b/src/apple/rt64_apple.mm
+index 9ef49c6..4f97ded 100644
+--- a/src/apple/rt64_apple.mm
++++ b/src/apple/rt64_apple.mm
+@@ -18,8 +18,10 @@
+         NSRect contentFrame = [[nsWindow contentView] frame];
+         cachedAttributes.x = contentFrame.origin.x;
+         cachedAttributes.y = contentFrame.origin.y;
+-        cachedAttributes.width = contentFrame.size.width;
+-        cachedAttributes.height = contentFrame.size.height;
++        // size in pixels, not points, so retina screens get a full resolution drawable
++        NSRect backingFrame = [[nsWindow contentView] convertRectToBacking:contentFrame];
++        cachedAttributes.width = backingFrame.size.width;
++        cachedAttributes.height = backingFrame.size.height;
+ 
+         NSScreen *screen = [nsWindow screen];
+         if (@available(macOS 12.0, *)) {
+@@ -41,8 +43,10 @@
+         std::lock_guard<std::mutex> lock(attributesMutex);
+         cachedAttributes.x = contentFrame.origin.x;
+         cachedAttributes.y = contentFrame.origin.y;
+-        cachedAttributes.width = contentFrame.size.width;
+-        cachedAttributes.height = contentFrame.size.height;
++        // size in pixels, not points, so retina screens get a full resolution drawable
++        NSRect backingFrame = [[nsWindow contentView] convertRectToBacking:contentFrame];
++        cachedAttributes.width = backingFrame.size.width;
++        cachedAttributes.height = backingFrame.size.height;
+     };
+     
+     if (forceSync) {
+@@ -77,8 +81,9 @@
+             std::lock_guard<std::mutex> lock(attributesMutex);
+             const_cast<CocoaWindow*>(this)->cachedAttributes.x = contentFrame.origin.x;
+             const_cast<CocoaWindow*>(this)->cachedAttributes.y = contentFrame.origin.y;
+-            const_cast<CocoaWindow*>(this)->cachedAttributes.width = contentFrame.size.width;
+-            const_cast<CocoaWindow*>(this)->cachedAttributes.height = contentFrame.size.height;
++            NSRect backingFrame = [[nsWindow contentView] convertRectToBacking:contentFrame];
++            const_cast<CocoaWindow*>(this)->cachedAttributes.width = backingFrame.size.width;
++            const_cast<CocoaWindow*>(this)->cachedAttributes.height = backingFrame.size.height;
+ 
+             *attributes = cachedAttributes;
+         }
+@@ -113,6 +118,11 @@
+     }
+ }
+ 
++bool CocoaWindow::isFullscreen() const {
++    NSWindow *nsWindow = (__bridge NSWindow *)windowHandle;
++    return ([nsWindow styleMask] & NSWindowStyleMaskFullScreen) != 0;
++}
++
+ void CocoaWindow::toggleFullscreen() {
+     if ([NSThread isMainThread]) {
+         NSWindow *nsWindow = (__bridge NSWindow *)windowHandle;
+diff --git a/src/d3d12/rt64_d3d12.cpp b/src/d3d12/rt64_d3d12.cpp
+index b5f04de..1c3d00b 100644
+--- a/src/d3d12/rt64_d3d12.cpp
++++ b/src/d3d12/rt64_d3d12.cpp
+@@ -3186,20 +3186,25 @@ namespace RT64 {
+             const D3D_SHADER_MODEL supportedShaderModels[] = { D3D_SHADER_MODEL_6_0 };
+ #       endif
+             D3D12_FEATURE_DATA_SHADER_MODEL dataShaderModel = {};
++            bool shaderModelSupported = false;
+             for (uint32_t i = 0; i < _countof(supportedShaderModels); i++) {
+                 dataShaderModel.HighestShaderModel = supportedShaderModels[i];
+                 res = deviceOption->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &dataShaderModel, sizeof(dataShaderModel));
+                 if (res != E_INVALIDARG) {
+-                    if (FAILED(res)) {
+-                        deviceOption->Release();
+-                        adapterOption->Release();
+-                        continue;
+-                    }
+-
++                    shaderModelSupported = SUCCEEDED(res) && (dataShaderModel.HighestShaderModel >= supportedShaderModels[_countof(supportedShaderModels) - 1]);
+                     break;
+                 }
+             }
+ 
++            // A driver that can't run the shaders would otherwise still win on video memory, so a laptop's dedicated
++            // GPU with an old driver gets picked over an integrated GPU that works.
++            if (!shaderModelSupported) {
++                fprintf(stderr, "%s doesn't support the shader model needed.\n", win32::Utf16ToUtf8(adapterDesc.Description).c_str());
++                deviceOption->Release();
++                adapterOption->Release();
++                continue;
++            }
++
+             // Determine if the device supports sample locations.
+             bool samplePositionsOption = false;
+             D3D12_FEATURE_DATA_D3D12_OPTIONS2 d3d12Options2 = {};
+diff --git a/src/hle/rt64_application_window.cpp b/src/hle/rt64_application_window.cpp
+index 07ef521..f9aa793 100755
+--- a/src/hle/rt64_application_window.cpp
++++ b/src/hle/rt64_application_window.cpp
+@@ -172,6 +172,10 @@ namespace RT64 {
+     }
+ 
+     void ApplicationWindow::setFullScreen(bool newFullScreen) {
++#   ifdef __APPLE__
++        // the window can leave fullscreen without being asked to (the green button), so ask it
++        fullScreen = windowWrapper->isFullscreen();
++#   endif
+         if (newFullScreen == fullScreen) {
+             return;
+         }
+@@ -229,6 +233,7 @@ namespace RT64 {
+         fullScreen = newFullScreen;
+ #   elif defined(__APPLE__)
+         windowWrapper->toggleFullscreen();
++        fullScreen = newFullScreen;
+ #   endif
+     }
+ 
+diff --git a/src/metal/rt64_metal.cpp b/src/metal/rt64_metal.cpp
+index 0d88e46..54679d6 100644
+--- a/src/metal/rt64_metal.cpp
++++ b/src/metal/rt64_metal.cpp
+@@ -1059,7 +1059,7 @@ namespace RT64 {
+         MTL::TextureDescriptor *descriptor = MTL::TextureDescriptor::textureBufferDescriptor(pixelFormat, width, options, usage);
+         this->texture = buffer->mtl->newTexture(descriptor, 0, bytesPerRow);
+ 
+-        descriptor->release();
++        // descriptor is autoreleased, don't release it here
+     }
+ 
+     MetalBufferFormattedView::~MetalBufferFormattedView() {
+@@ -1604,7 +1604,8 @@ namespace RT64 {
+     // MetalSwapChain
+ 
+     MetalSwapChain::MetalSwapChain(MetalCommandQueue *commandQueue, const RenderWindow renderWindow, uint32_t textureCount, const RenderFormat format) {
+-        this->layer = static_cast<CA::MetalLayer*>(renderWindow.view);
++        // the destructor releases this, so take our own reference
++        this->layer = static_cast<CA::MetalLayer*>(renderWindow.view)->retain();
+         layer->setDevice(commandQueue->device->mtl);
+         layer->setPixelFormat(mapPixelFormat(format));
+ 
+@@ -1617,6 +1618,12 @@ namespace RT64 {
+         this->windowWrapper = std::make_unique<CocoaWindow>(renderWindow.window);
+         getWindowSize(width, height);
+ 
++        // the layer may still be sized in points here (SDL2's metal view on a retina screen), so match
++        // it to the pixel size the drawables are made with
++        if (width != 0 && height != 0) {
++            layer->setDrawableSize(CGSizeMake(width, height));
++        }
++
+         // set each of the drawable to have desc.flags = RenderTextureFlag::RENDER_TARGET;
+         for (uint32_t i = 0; i < MAX_DRAWABLES; i++) {
+             MetalDrawable &drawable = this->drawables[i];
+@@ -1681,12 +1688,14 @@ namespace RT64 {
+         const CGSize drawableSize = CGSizeMake(width, height);
+         if (const CGSize current = layer->drawableSize(); !CGSizeEqualToSize(current, drawableSize)) {
+             layer->setDrawableSize(drawableSize);
++        }
+ 
+-            for (uint32_t i = 0; i < MAX_DRAWABLES; i++) {
+-                MetalDrawable &drawable = drawables[i];
+-                drawable.desc.width = width;
+-                drawable.desc.height = height;
+-            }
++        // The layer may have been resized already, but the framebuffers made for the drawables after this take
++        // their size from these, so they're always brought up to date
++        for (uint32_t i = 0; i < MAX_DRAWABLES; i++) {
++            MetalDrawable &drawable = drawables[i];
++            drawable.desc.width = width;
++            drawable.desc.height = height;
+         }
+ 
+         return true;
+@@ -1852,8 +1861,12 @@ namespace RT64 {
+ 
+     void MetalCommandList::begin() {
+         assert(mtl == nullptr);
+-        mtl = queue->mtl->commandBufferWithUnretainedReferences();
++        // Worker threads have no autorelease pool, so drain the autoreleased buffer here
++        NS::AutoreleasePool *releasePool = NS::AutoreleasePool::alloc()->init();
++        // commit() releases this, and the buffer we get back is autoreleased
++        mtl = queue->mtl->commandBufferWithUnretainedReferences()->retain();
+         mtl->setLabel(MTLSTR("RT64 Command List"));
++        releasePool->release();
+     }
+ 
+     void MetalCommandList::end() {
+@@ -2763,8 +2776,10 @@ namespace RT64 {
+         activeType = EncoderType::Blit;
+ 
+         if (activeBlitEncoder == nullptr) {
+-            activeBlitEncoder = mtl->blitCommandEncoder(device->renderInterface->reusableBlitDescriptor);
++            NS::AutoreleasePool *releasePool = NS::AutoreleasePool::alloc()->init();
++            activeBlitEncoder = mtl->blitCommandEncoder(device->renderInterface->reusableBlitDescriptor)->retain();
+             activeBlitEncoder->setLabel(MTLSTR("Copy Blit Encoder"));
++            releasePool->release();
+         }
+     }
+ 
+@@ -2783,9 +2798,11 @@ namespace RT64 {
+         activeType = EncoderType::Resolve;
+ 
+         if (activeResolveComputeEncoder == nullptr) {
+-            activeResolveComputeEncoder = mtl->computeCommandEncoder();
++            NS::AutoreleasePool *releasePool = NS::AutoreleasePool::alloc()->init();
++            activeResolveComputeEncoder = mtl->computeCommandEncoder()->retain();
+             activeResolveComputeEncoder->setLabel(MTLSTR("Resolve Texture Encoder"));
+             activeResolveComputeEncoder->setComputePipelineState(device->renderInterface->resolveTexturePipelineState);
++            releasePool->release();
+         }
+     }
+ 
+@@ -2867,6 +2884,8 @@ namespace RT64 {
+         assert(commandLists != nullptr);
+         assert(commandListCount > 0);
+ 
++        NS::AutoreleasePool *releasePool = NS::AutoreleasePool::alloc()->init();
++
+         // Create a new command buffer to encode the wait semaphores into
+         MTL::CommandBuffer* cmdBuffer = mtl->commandBufferWithUnretainedReferences();
+         cmdBuffer->setLabel(MTLSTR("Wait Command Buffer"));
+@@ -2907,6 +2926,8 @@ namespace RT64 {
+ 
+         MetalCommandList *mutableCommandList = const_cast<MetalCommandList*>(interfaceCommandList);
+         mutableCommandList->commit();
++
++        releasePool->release();
+     }
+ 
+     void MetalCommandQueue::waitForCommandFence(RenderCommandFence *fence) {
+diff --git a/src/vulkan/rt64_vulkan.cpp b/src/vulkan/rt64_vulkan.cpp
+index c814269..eb05e43 100644
+--- a/src/vulkan/rt64_vulkan.cpp
++++ b/src/vulkan/rt64_vulkan.cpp
+@@ -3442,6 +3442,7 @@ namespace RT64 {
+         vkEnumeratePhysicalDevices(renderInterface->instance, &deviceCount, physicalDevices.data());
+ 
+         uint32_t currentDeviceTypeScore = 0;
++        bool currentHasExtensions = false;
+         uint32_t deviceTypeScoreTable[] = {
+             0,  // VK_PHYSICAL_DEVICE_TYPE_OTHER
+             3,  // VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU
+@@ -3450,6 +3451,18 @@ namespace RT64 {
+             1   // VK_PHYSICAL_DEVICE_TYPE_CPU
+         };
+ 
++        auto missingExtensions = [](VkPhysicalDevice option) {
++            uint32_t count = 0;
++            vkEnumerateDeviceExtensionProperties(option, nullptr, &count, nullptr);
++            std::vector<VkExtensionProperties> extensions(count);
++            vkEnumerateDeviceExtensionProperties(option, nullptr, &count, extensions.data());
++            std::unordered_set<std::string> missing = RequiredDeviceExtensions;
++            for (const VkExtensionProperties &extension : extensions) {
++                missing.erase(extension.extensionName);
++            }
++            return missing;
++        };
++
+         for (uint32_t i = 0; i < deviceCount; i++) {
+             VkPhysicalDeviceProperties deviceProperties;
+             vkGetPhysicalDeviceProperties(physicalDevices[i], &deviceProperties);
+@@ -3459,15 +3472,25 @@ namespace RT64 {
+                 continue;
+             }
+ 
++            // A device missing required extensions only gets picked when no device has them, so a laptop whose
++            // dedicated GPU has an old driver uses its integrated GPU instead of failing.
++            const std::unordered_set<std::string> missing = missingExtensions(physicalDevices[i]);
++            for (const std::string &extension : missing) {
++                fprintf(stderr, "%s is missing %s.\n", deviceProperties.deviceName, extension.c_str());
++            }
++
++            const bool hasExtensions = missing.empty();
+             uint32_t deviceTypeScore = deviceTypeScoreTable[deviceTypeIndex];
+-            bool preferDeviceTypeScore = (deviceTypeScore > currentDeviceTypeScore);
+-            bool preferOption = preferDeviceTypeScore;
++            bool preferExtensions = hasExtensions && !currentHasExtensions && (deviceTypeScore > 0);
++            bool preferDeviceTypeScore = (hasExtensions == currentHasExtensions) && (deviceTypeScore > currentDeviceTypeScore);
++            bool preferOption = preferExtensions || preferDeviceTypeScore;
+             if (preferOption) {
+                 physicalDevice = physicalDevices[i];
+                 description.name = std::string(deviceProperties.deviceName);
+                 description.driverVersion = deviceProperties.driverVersion;
+                 description.vendor = RenderDeviceVendor(deviceProperties.vendorID);
+                 currentDeviceTypeScore = deviceTypeScore;
++                currentHasExtensions = hasExtensions;
+             }
+         }
+ 

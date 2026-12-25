@@ -1,0 +1,58 @@
+<rml>
+	<head>
+		<title>Dialog</title>
+		<link type="text/rcss" href="rml.rcss"/>
+		<link type="text/rcss" href="ask.rcss"/>
+		<style>
+			body
+			{
+				/* over the menus */
+				z-index: 30;
+				width: 100%;
+				height: 100%;
+				font-family: LatoLatin;
+				font-weight: bold;
+				color: #ffffff;
+			}
+
+			#dim
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+				background-color: #0000008c;
+				opacity: 0;
+			}
+
+			#box
+			{
+				position: absolute;
+				left: 50%;
+				top: 50%;
+				margin-left: -280dp;
+				margin-top: -130dp;
+				opacity: 0;
+			}
+
+			.bg
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="dim"></div>
+		<div id="box" class="ask">
+			<img class="bg" id="bg"/>
+			<div id="title" class="ask-title"></div>
+			<div id="text" class="ask-text"></div>
+			<div id="choices" class="ask-choices"><span class="choice" id="choice-0"></span><span class="choice" id="choice-1"></span></div>
+		</div>
+	</body>
+</rml>

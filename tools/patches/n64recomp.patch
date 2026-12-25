@@ -1,0 +1,32 @@
+diff --git a/src/recompilation.cpp b/src/recompilation.cpp
+index a54b85f..64a6249 100644
+--- a/src/recompilation.cpp
++++ b/src/recompilation.cpp
+@@ -28,10 +28,11 @@ JalResolutionResult resolve_jal(const N64Recomp::Context& context, size_t cur_se
+     }
+ 
+     // Look for symbols with the target vram address
+-    const N64Recomp::Section& cur_section = context.sections[cur_section_index];
++    // A call to an absolute symbol passes SectionAbsolute, which has no entry in the section list.
++    const bool cur_section_known = cur_section_index < context.sections.size();
+     const auto matching_funcs_find = context.functions_by_vram.find(target_func_vram);
+-    uint32_t section_vram_start = cur_section.ram_addr;
+-    uint32_t section_vram_end = cur_section.ram_addr + cur_section.size;
++    uint32_t section_vram_start = cur_section_known ? context.sections[cur_section_index].ram_addr : 0;
++    uint32_t section_vram_end = cur_section_known ? section_vram_start + context.sections[cur_section_index].size : 0;
+     bool in_current_section = target_func_vram >= section_vram_start && target_func_vram < section_vram_end;
+     bool exact_match_found = false;
+ 
+@@ -59,9 +60,9 @@ JalResolutionResult resolve_jal(const N64Recomp::Context& context, size_t cur_se
+                 break;
+             }
+ 
+-            // If the function's section isn't relocatable, add the function as a candidate.
+-            const auto& target_func_section = context.sections[target_func.section_index];
+-            if (!target_func_section.relocatable) {
++            // If the function's section isn't relocatable, add the function as a candidate. Special sections like
++            // SectionAbsolute aren't in the section list and don't move.
++            if (target_func.section_index >= context.sections.size() || !context.sections[target_func.section_index].relocatable) {
+                 matched_funcs.push_back(target_func_index);
+             }
+         }

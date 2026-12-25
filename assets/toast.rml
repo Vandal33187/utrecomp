@@ -1,0 +1,33 @@
+<rml>
+	<head>
+		<title>Toast</title>
+		<link type="text/rcss" href="rml.rcss"/>
+		<style>
+			body
+			{
+				/* over everything, and the mouse goes through it */
+				z-index: 40;
+				pointer-events: none;
+				width: 100%;
+				height: 100%;
+				font-family: Chiaro;
+				color: #f2f2f2;
+			}
+
+			#toast
+			{
+				position: absolute;
+				right: 40dp;
+				bottom: 34dp;
+				padding: 8dp 18dp;
+				border-radius: 6dp;
+				background-color: #1c130bd0;
+				font-size: 20dp;
+				line-height: 20dp;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="toast"/>
+	</body>
+</rml>

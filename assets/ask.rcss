@@ -1,0 +1,61 @@
+/* A question carved into a stone tablet with its answers underneath: the dialogs (dialog.rml) and the pause menu save
+   prompt. The tablet is assets/pause/prompt.png. */
+
+.ask
+{
+	width: 560dp;
+	height: 260dp;
+}
+
+.ask-title
+{
+	position: absolute;
+	left: 0;
+	top: 34dp;
+	width: 560dp;
+	text-align: center;
+	font-family: Chiaro;
+	font-size: 36dp;
+	color: #3a280c;
+	font-effect: shadow(0dp 2dp #fff6d080);
+}
+
+.ask-text
+{
+	position: absolute;
+	left: 50dp;
+	top: 92dp;
+	width: 460dp;
+	text-align: center;
+	font-family: Chiaro;
+	font-size: 24dp;
+	line-height: 32dp;
+	color: #5a3f12;
+	font-effect: shadow(0dp 2dp #fff6d060);
+}
+
+.ask-choices
+{
+	position: absolute;
+	left: 0;
+	top: 184dp;
+	width: 560dp;
+	text-align: center;
+}
+
+.choice
+{
+	display: inline-block;
+	margin: 0 24dp;
+	font-family: Chiaro;
+	font-size: 32dp;
+	line-height: 50dp;
+	color: #7a5a1e;
+	font-effect: shadow(0dp 2dp #fff6d060);
+}
+
+.choice.selected
+{
+	color: #ffffff;
+	font-effect: outline(2.5dp #3a280c), shadow(0dp 2dp #00000088);
+}

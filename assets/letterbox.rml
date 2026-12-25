@@ -1,0 +1,34 @@
+<rml>
+	<head>
+		<title>Letterbox</title>
+		<link type="text/rcss" href="rml.rcss"/>
+		<style>
+			/* showing a layer brings it to the front, this keeps the bars under the HUD and textboxes regardless */
+			body
+			{
+				/* display only, the mouse goes through it */
+				pointer-events: none;
+				width: 100%;
+				height: 100%;
+				z-index: -1;
+			}
+
+			/* full height and slid in from the edges, moving them is cheaper than resizing */
+			.bar
+			{
+				position: absolute;
+				left: 0;
+				right: 0;
+				height: 0;
+				background-color: #000000;
+			}
+
+			#top { top: 0; }
+			#bottom { bottom: 0; }
+		</style>
+	</head>
+	<body>
+		<div id="top" class="bar"/>
+		<div id="bottom" class="bar"/>
+	</body>
+</rml>

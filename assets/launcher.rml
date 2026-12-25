@@ -1,0 +1,217 @@
+<rml>
+	<head>
+		<title>Launcher</title>
+		<link type="text/rcss" href="rml.rcss"/>
+		<link type="text/rcss" href="frontend/title.rcss"/>
+		<link type="text/rcss" href="frontend/files.rcss"/>
+		<style>
+			body
+			{
+				width: 100%;
+				height: 100%;
+				font-family: LatoLatin;
+				color: #fff1c4;
+			}
+
+			#bg
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+				background-color: #000000;
+			}
+
+			/* black over everything while a file loads, the game has nothing to show until then. Always present, so the mouse
+			   goes through it. */
+			#cover
+			{
+				z-index: 4;
+				pointer-events: none;
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+				background-color: #000000;
+				opacity: 0;
+				transition: opacity 0.5s linear-in-out;
+			}
+
+			body.leaving #cover
+			{
+				opacity: 1;
+			}
+
+			/* sunlight into the title scene and the fireflies, placed from code */
+			#light
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+				overflow: hidden;
+			}
+
+			#light img
+			{
+				position: absolute;
+				opacity: 0;
+			}
+
+			#light img.shaft
+			{
+				transform-origin: 50% 100%;
+			}
+
+			/* falling through the title scene, under the shade like the rest of it */
+			#leaves
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+				overflow: hidden;
+			}
+
+			#leaves img
+			{
+				position: absolute;
+			}
+
+			/* over the title scene so it sits back behind the logo and menus */
+			#fx-back
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+				overflow: hidden;
+			}
+
+			#fx-back img
+			{
+				position: absolute;
+			}
+
+			#shade
+			{
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+
+			/* the logo's own box, 860dp by 406dp. The light, flames and embers are placed relative to it. The halo goes under
+			   the flames so they burn right up to the letters. */
+			#logo-box
+			{
+				position: absolute;
+				left: 50%;
+				top: 11%;
+				width: 860dp;
+				height: 406dp;
+				margin-left: -430dp;
+				transform-origin: 50% 0%;
+				transform: translateY(-10dp) scale(0.94);
+				transition: transform 0.35s cubic-out, opacity 0.16s linear-in-out;
+			}
+
+			/* the scene stays up behind Settings, the logo goes */
+			body.behind #logo-box { opacity: 0; }
+			body.behind #content
+			{
+				visibility: hidden;
+			}
+
+			body.waiting #logo-box
+			{
+				transform: translateY(-14dp) scale(1);
+			}
+
+			body.small #logo-box
+			{
+				transform: translateY(-70dp) scale(0.46);
+			}
+
+			#logo-box img, #logo-box div
+			{
+				position: absolute;
+			}
+
+			/* shown once their art is loaded */
+			#logo, #logo-shadow, #core
+			{
+				visibility: hidden;
+			}
+
+			#fire img
+			{
+				position: absolute;
+			}
+
+			#embers
+			{
+				left: 0;
+				top: 0;
+				width: 860dp;
+				height: 406dp;
+			}
+
+			#content
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+
+			#screen
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+
+			/* the corners go over what's picked, under the loading cover */
+			#screen { z-index: 2; }
+			#hints { z-index: 3; }
+			#cursor.shown { z-index: 3; }
+			#cursor
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 0dp;
+				height: 0dp;
+				pointer-events: none;
+				z-index: 1;
+			}
+
+			.sel.disabled
+			{
+				opacity: 0.5;
+			}
+		</style>
+	</head>
+	<body id="launcher">
+		<div id="bg"/>
+		<div id="light"></div>
+		<div id="leaves"></div>
+		<div id="fx-back"><img id="shade"/></div>
+		<div id="logo-box"><img id="core"/><img id="logo-shadow"/><div id="fire"></div><img id="logo"/><div id="embers"></div></div>
+		<div id="content">
+			<div id="screen"></div>
+			<div id="cursor"></div>
+			<div id="hints" class="footer"></div>
+		</div>
+		<div id="cover"></div>
+	</body>
+</rml>

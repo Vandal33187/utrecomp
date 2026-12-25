@@ -1,0 +1,680 @@
+<rml>
+	<head>
+		<title>Pause</title>
+		<link type="text/rcss" href="rml.rcss"/>
+		<link type="text/rcss" href="settings_page.rcss"/>
+		<link type="text/rcss" href="ask.rcss"/>
+		<style>
+			body
+			{
+				/* over the game's own layers (HUD, textboxes), whichever was shown last */
+				z-index: 10;
+				width: 100%;
+				height: 100%;
+				font-family: LatoLatin;
+				font-weight: bold;
+				color: #ffffff;
+			}
+
+			#menu
+			{
+				position: absolute;
+				left: 50%;
+				top: 50%;
+				width: 1180dp;
+				height: 720dp;
+				margin-left: -590dp;
+				margin-top: -360dp;
+			}
+
+			#tabs
+			{
+				position: absolute;
+				left: 0;
+				top: 20dp;
+				width: 1180dp;
+				height: 54dp;
+			}
+
+			.tab
+			{
+				position: absolute;
+				top: 0;
+				width: 206dp;
+				height: 54dp;
+				font-family: Chiaro;
+				font-size: 32dp;
+				line-height: 54dp;
+				text-align: center;
+				color: #302d20;
+				font-effect: shadow(0dp 2dp #ffface88);
+			}
+
+			#tab-inventory { left: 271dp; }
+			#tab-map { left: 487dp; }
+			#tab-settings { left: 703dp; }
+			.tab img { display: none; }
+			.tab:hover { color: #0e0e09; }
+			.tab.active img { display: block; }
+			.tab.active
+			{
+				color: #fff5cb;
+				font-effect: shadow(0dp 3dp #080806);
+			}
+
+			#close { position: absolute; }
+
+			.x
+			{
+				position: absolute;
+				left: 9dp;
+				top: 20dp;
+				width: 26dp;
+				height: 3dp;
+				border-radius: 2dp;
+				background-color: #fff1c4;
+				transform: rotate(45deg);
+			}
+
+			.x.x2
+			{
+				transform: rotate(-45deg);
+			}
+
+			#board
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 1180dp;
+				height: 720dp;
+			}
+
+			/* equip flight target, in screen pixels */
+			#flyer
+			{
+				pointer-events: none;
+				position: absolute;
+				left: 0px;
+				top: 0px;
+				width: 0px;
+				height: 0px;
+				visibility: hidden;
+			}
+
+			#runes
+			{
+				pointer-events: none;
+				position: absolute;
+				left: 24dp;
+				top: 76dp;
+				width: 1132dp;
+				height: 544dp;
+			}
+
+			/* the band inside the runes, see pause_art::rune_band_x and rune_band_y */
+			#window
+			{
+				position: absolute;
+				left: 90dp;
+				top: 138dp;
+				width: 1000dp;
+				height: 420dp;
+			}
+
+			.bg
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+
+			.screen
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+
+			.section
+			{
+				position: absolute;
+				top: 44dp;
+				height: 330dp;
+			}
+
+			.title
+			{
+				font-family: Chiaro;
+				font-size: 35dp;
+				line-height: 42dp;
+				text-align: center;
+				letter-spacing: 1dp;
+				color: #f8edcb;
+				font-effect: shadow(0dp 3dp #080806);
+			}
+
+			.rule
+			{
+				position: absolute;
+				top: 22dp;
+				width: 30%;
+				border-top: 2dp #887a54;
+				border-bottom: 1dp #060603;
+			}
+
+			.rule.left { left: 0; }
+			.rule.right { right: 0; }
+			#collection-section .rule { width: 20%; }
+
+			#items-section
+			{
+				left: 24dp;
+				width: 486dp;
+			}
+
+			#collection-section
+			{
+				left: 570dp;
+				width: 406dp;
+			}
+
+			#divider
+			{
+				position: absolute;
+				left: 539dp;
+				top: 44dp;
+				width: 0dp;
+				height: 332dp;
+				border-left: 1dp #928462;
+				border-right: 2dp #070704;
+			}
+
+			.cell
+			{
+				position: absolute;
+			}
+
+			.well
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+
+			.icon
+			{
+				position: absolute;
+				left: 9%;
+				top: 9%;
+				width: 82%;
+				height: 82%;
+			}
+
+			/* an item's slot lights up as it lifts off for a C button */
+			.flash
+			{
+				position: absolute;
+				left: 8%;
+				top: 8%;
+				width: 84%;
+				height: 84%;
+				border-radius: 14dp;
+				background-color: #fff4d6;
+				opacity: 0;
+			}
+
+			.cell.slot .icon
+			{
+				left: 12%;
+				top: 12%;
+				width: 76%;
+				height: 76%;
+			}
+
+			.cell.song .icon
+			{
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+
+			/* the clef spans the staff and a bit more, its curl on the G line */
+			.clef
+			{
+				position: absolute;
+				left: 6dp;
+				top: 187dp;
+				width: 56dp;
+				height: 150dp;
+			}
+
+			.staff-art
+			{
+				position: absolute;
+				left: 0dp;
+				top: 240dp;
+				width: 406dp;
+				height: 64dp;
+			}
+
+			.bead
+			{
+				position: absolute;
+				width: 24dp;
+				height: 24dp;
+				margin-left: -12dp;
+				margin-top: -12dp;
+				visibility: hidden;
+			}
+
+			/* button for each note, under the staff */
+			.staff-note
+			{
+				position: absolute;
+				top: 308dp;
+				width: 44dp;
+				margin-left: -22dp;
+				text-align: center;
+				font-family: promptfont;
+				font-size: 28dp;
+				line-height: 40dp;
+				color: #ffffff;
+				font-effect: outline(2dp #2a2414), shadow(0dp 2dp #00000080);
+			}
+
+			.heart-socket
+			{
+				image-color: #807252;
+			}
+
+			.cell.heart .icon, .cell.heart.complete .heart-socket
+			{
+				image-color: #ff1a2e;
+			}
+
+			.heart-socket, .cell.heart .icon
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+
+			/* the three C buttons for mouse picking, over the opposite row */
+			#picker
+			{
+				display: none;
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 232dp;
+				height: 72dp;
+			}
+
+			.picker-bg
+			{
+				pointer-events: none;
+				position: absolute;
+				left: -12dp;
+				top: -22dp;
+				width: 256dp;
+				height: 116dp;
+			}
+
+			.pick
+			{
+				position: absolute;
+				top: 0;
+				width: 72dp;
+				height: 72dp;
+			}
+
+			.pick-frame
+			{
+				pointer-events: none;
+				position: absolute;
+				left: -5dp;
+				top: -5dp;
+				width: 82dp;
+				height: 82dp;
+				display: none;
+			}
+
+			.pick:hover .pick-frame { display: block; }
+
+			.pick .badge
+			{
+				left: 0;
+				top: 44dp;
+				width: 100%;
+				line-height: 24dp;
+				font-size: 22dp;
+				text-align: center;
+			}
+
+			.pick .icon
+			{
+				left: 21%;
+				top: 7%;
+				width: 58%;
+				height: 58%;
+			}
+
+			.count
+			{
+				position: absolute;
+				right: 11dp;
+				bottom: 6dp;
+				font-size: 25dp;
+				color: #ffffff;
+				font-effect: outline(2.5dp #1c1a12), shadow(0dp 1dp #000000aa);
+			}
+
+			.count.full
+			{
+				color: #78ff00;
+			}
+
+			.count.empty
+			{
+				color: #bbbbad;
+			}
+
+			.badge
+			{
+				position: absolute;
+				left: 8dp;
+				top: 6dp;
+				font-family: promptfont;
+				font-size: 27dp;
+				color: #ffffff;
+				font-effect: outline(2dp #1c1a12cc);
+			}
+
+			#plate
+			{
+				position: absolute;
+				left: 310dp;
+				top: 629dp;
+				width: 560dp;
+				height: 76dp;
+			}
+
+			#name
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 560dp;
+				height: 76dp;
+				text-align: center;
+				white-space: nowrap;
+				font-family: Chiaro;
+				font-size: 36dp;
+				line-height: 76dp;
+				color: #fffdf0;
+				font-effect: outline(3dp #191811), shadow(0dp 4dp #080804ba);
+			}
+
+			#cursor
+			{
+				pointer-events: none;
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 124dp;
+				height: 124dp;
+			}
+
+			#prompts
+			{
+				transform-origin: right bottom;
+			}
+
+			/* the dungeon map's, the world map fills the whole window */
+			#map-frame
+			{
+				position: absolute;
+				left: 152dp;
+				top: 0dp;
+				width: 696dp;
+				height: 420dp;
+			}
+
+			/* the floor of the window, inside its carved lip */
+			#map-image, #map-image-next
+			{
+				position: absolute;
+				left: 3dp;
+				top: 3dp;
+				width: 994dp;
+				height: 414dp;
+				visibility: hidden;
+			}
+
+			/* glass orbs in a glowing rim, like the 3DS map's */
+			.marker
+			{
+				position: absolute;
+				width: 30dp;
+				height: 30dp;
+				margin-left: -15dp;
+				margin-top: -15dp;
+			}
+
+			/* ring that glides between markers, with the selected stud in it */
+			.marker-ring
+			{
+				pointer-events: none;
+				left: 0;
+				top: 0;
+				width: 46dp;
+				height: 46dp;
+				margin-left: -23dp;
+				margin-top: -23dp;
+				visibility: hidden;
+			}
+
+			/* Link's face over the place he's in, its arrow on the marker */
+			#map-link
+			{
+				position: absolute;
+				width: 56dp;
+				height: 56dp;
+				margin-left: -28dp;
+				margin-top: -67dp;
+				visibility: hidden;
+			}
+
+			/* world map and dungeon map, one fading into the other */
+			.map-view
+			{
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+			}
+
+			/* floor map in the middle of the frame */
+			.floor-map, #floor-here
+			{
+				pointer-events: none;
+				position: absolute;
+				left: 308dp;
+				top: 40dp;
+				width: 384dp;
+				height: 340dp;
+				visibility: hidden;
+			}
+
+			.map-mark
+			{
+				pointer-events: none;
+				position: absolute;
+				width: 24dp;
+				height: 24dp;
+				margin-left: -12dp;
+				margin-top: -12dp;
+			}
+
+			/* floors down the left, carved like the page names */
+			.floor
+			{
+				position: absolute;
+				left: 198dp;
+				width: 76dp;
+				height: 52dp;
+				text-align: center;
+				font-family: Chiaro;
+				font-size: 34dp;
+				line-height: 52dp;
+				color: #f0c45e;
+				font-effect: shadow(0dp 2dp #00000090);
+			}
+
+			.floor.dim
+			{
+				color: #b8924a;
+			}
+
+			/* carved well under each floor name, like the item slots */
+			.floor-well
+			{
+				pointer-events: none;
+				position: absolute;
+				left: 0dp;
+				top: 0dp;
+				width: 76dp;
+				height: 52dp;
+			}
+
+			.floor-name
+			{
+				position: relative;
+			}
+
+			/* Link's floor gets his face next to it, the boss floor a skull */
+			.floor-link, .floor-boss
+			{
+				pointer-events: none;
+				position: absolute;
+				width: 18dp;
+				height: 18dp;
+				top: 17dp;
+			}
+
+			.floor-link
+			{
+				left: -36dp;
+				width: 36dp;
+				height: 36dp;
+				top: 8dp;
+			}
+
+			.floor-boss
+			{
+				left: 82dp;
+				width: 28dp;
+				height: 28dp;
+				top: 12dp;
+			}
+
+			#dungeon-items
+			{
+				position: absolute;
+				left: 733dp;
+				top: 0dp;
+				width: 64dp;
+				height: 420dp;
+			}
+
+			/* laid out like the quit dialog, see dialog.rml */
+			#save-box
+			{
+				visibility: hidden;
+				opacity: 0;
+				position: absolute;
+				left: 220dp;
+				top: 80dp;
+			}
+
+			#fade
+			{
+				pointer-events: none;
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 100%;
+				height: 100%;
+				background-color: #000000;
+				opacity: 0;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="menu">
+			<div id="board">
+				<img class="bg" id="board-bg"/>
+				<div id="runes"></div>
+			</div>
+			<div id="tabs">
+				<div class="tab" id="tab-inventory"><img class="bg"/><div class="bg">Inventory</div></div>
+				<div class="tab" id="tab-map"><img class="bg"/><div class="bg">Map</div></div>
+				<div class="tab" id="tab-settings"><img class="bg"/><div class="bg">Settings</div></div>
+			</div>
+			<div id="close"><div class="x"></div><div class="x x2"></div></div>
+			<div id="window">
+				<div class="screen" id="inventory-screen">
+					<div class="section" id="items-section">
+						<div class="rule left"></div><div class="rule right"></div><div class="title">Items</div>
+					</div>
+					<div id="divider"></div>
+					<div class="section" id="collection-section">
+						<div class="rule left"></div><div class="rule right"></div><div class="title">Collection</div>
+					</div>
+				</div>
+				<div class="screen" id="map-screen">
+					<div class="map-view" id="world-map">
+						<img id="map-image"/>
+						<img id="map-image-next"/>
+						<div id="map-markers"></div>
+						<img id="map-link"/>
+					</div>
+					<div class="map-view" id="dungeon-map">
+						<img id="map-frame"/>
+						<div id="floor-maps"></div>
+						<img id="floor-here"/>
+						<div id="floor-marks"></div>
+						<div id="floors"></div>
+						<div id="dungeon-items"></div>
+					</div>
+				</div>
+				<div class="screen" id="settings-screen"></div>
+				<div id="save-box" class="ask">
+					<img class="bg" id="save-bg"/>
+					<div id="save-title" class="ask-title"></div>
+					<div id="save-text" class="ask-text"></div>
+					<div id="save-choices" class="ask-choices"><span class="choice" id="choice-0">Save</span><span class="choice" id="choice-1">Save to Title</span><span class="choice" id="choice-2">Cancel</span></div>
+				</div>
+				<img id="cursor"/>
+			</div>
+			<div id="plate">
+				<img class="bg" id="plate-bg"/>
+				<div id="name"></div>
+			</div>
+		</div>
+		<div id="prompts" class="footer"></div>
+		<img id="flyer"/>
+		<div id="fade"></div>
+	</body>
+</rml>

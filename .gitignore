@@ -1,0 +1,37 @@
+# Build output
+build*/
+cmake-build-*/
+*.o
+*.elf
+patches/*.bin
+patches/*.map
+patches/*.d
+
+# Windows build output
+*.exe
+*.dll
+*.lib
+*.pdb
+
+# ROMs and patches
+*.z64
+*.n64
+*.v64
+*.bps
+!/assets/tml.bps
+
+# Editors
+.vs/
+.vscode/
+.idea/
+.cache/
+
+# Runtime files
+imgui.ini
+rt64.log
+
+# Python
+.venv/
+__pycache__/
+
+.DS_Store

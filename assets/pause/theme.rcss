@@ -1,0 +1,50 @@
+/* TML's limestone tablet, shared by the pause menu and the standalone settings overlay. */
+.inscription
+{
+	color: #282619ac;
+	font-effect: shadow(0dp 1.6dp #f8efb568);
+}
+
+#title
+{
+	color: #29261b;
+	font-effect: shadow(0dp 2dp #fff9d790);
+}
+
+#close
+{
+	left: auto;
+	right: 32dp;
+	top: 23dp;
+	width: 44dp;
+	height: 44dp;
+	border: 2dp #5b533b;
+	border-radius: 6dp;
+	background-color: #27251c;
+}
+
+#close:hover
+{
+	background-color: #4e4831;
+	border-color: #fff3bb;
+}
+
+.sv-text { color: #faf7e8; }
+.sv-text.off { color: #aaa697; }
+.sv-header, .sv-tab, .sv-add { color: #d6ca9f; }
+.sv-tab:hover, .sv-tab.active { color: #ffffff; }
+.sv-pill, .sv-chip, .sv-bar, .sv-foot-pill { border-color: #786f51; }
+.sv-chip, .sv-bar, .sv-foot-pill { background-color: #10100d; }
+.sv-panel { background-color: #191a16; border-color: #0c0c0a; }
+.sv-rule { border-top-color: #675f43; }
+.sv-cursor-box { background-color: #373327; border-color: #ffe45b; }
+.sv-slot-cursor { border-color: #ffe45b; }
+.sv-scroll { background-color: #d6ca9f; }
+
+.ask-title, .ask-text { color: #292619; }
+.choice { color: #534b31; }
+.choice.selected
+{
+	color: #fff9db;
+	font-effect: outline(2.5dp #201e16), shadow(0dp 3dp #090804a0);
+}
