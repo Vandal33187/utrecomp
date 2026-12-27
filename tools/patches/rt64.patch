@@ -148,6 +148,22 @@ index 07ef521..f9aa793 100755
  #   endif
      }
  
+diff --git a/src/hle/rt64_rigid_body.cpp b/src/hle/rt64_rigid_body.cpp
+index 3af8e16..5dcaf7f 100644
+--- a/src/hle/rt64_rigid_body.cpp
++++ b/src/hle/rt64_rigid_body.cpp
+@@ -28,8 +28,10 @@ namespace RT64 {
+             float prevVelMag = hlslpp::length(linearVelocity);
+             float curVelMag = hlslpp::length(curLinearVelocity);
+             float dotCurVel = std::max(hlslpp::dot(linearVelocity / std::max(prevVelMag, Epsilon), curLinearVelocity / std::max(curVelMag, Epsilon))[0], Epsilon);
++            // Too small to be a jump to somewhere else, whatever direction it goes in.
++            const bool smallMove = (curVelMag < VelocityTolerance);
+             curVelMag /= dotCurVel;
+-            lerpTranslation = (curVelMag < VelocityTolerance) || (curVelMag / std::max(prevVelMag, Epsilon)) < MagnitudeThreshold;
++            lerpTranslation = smallMove || (curVelMag / std::max(prevVelMag, Epsilon)) < MagnitudeThreshold;
+             linearVelocity = curLinearVelocity;
+         }
+         else {
 diff --git a/src/hle/rt64_rsp.cpp b/src/hle/rt64_rsp.cpp
 index ea0c1ac..db4e267 100644
 --- a/src/hle/rt64_rsp.cpp

@@ -48,13 +48,11 @@ foreach(target rmlui_core rmlui_debugger)
 endforeach()
 
 add_executable(UTRecompiled src/ut/main.cpp src/ut/render.cpp src/ut/ap_client.cpp src/ut/ap_game.cpp src/ut/smooth.cpp src/ut/aim.cpp
-    src/ut/menu.cpp src/ut/options.cpp src/ut/ui_bindings.cpp src/ut/features.cpp src/ut/hud.cpp src/ut/hitch.cpp src/ut/debug.cpp src/ut/mods.cpp src/ut/rom.cpp
+    src/ut/menu.cpp src/ut/options.cpp src/ut/ui_bindings.cpp src/ut/features.cpp src/ut/hud.cpp src/ut/skip.cpp src/ut/hitch.cpp src/ut/debug.cpp src/ut/mods.cpp src/ut/rom.cpp
     src/ui/ui_assets.cpp src/ui/ui_components.cpp src/ui/ui_config.cpp src/ui/ui_dialog.cpp src/ui/ui_input.cpp
-    src/ui/ui_launcher.cpp src/ui/ui_launcher_actions.cpp src/ui/ui_launcher_flame.cpp src/ui/ui_launcher_fx.cpp
-    src/ui/ui_launcher_nav.cpp src/ui/ui_launcher_screens.cpp src/ui/ui_menu_bindings.cpp src/ui/ui_menu_input.cpp
-    src/ui/ui_overlay.cpp src/ui/ui_renderer.cpp src/ui/ui_rml_hacks.cpp src/ui/ui_runes.cpp src/ui/ui_settings.cpp
-    src/ui/ui_settings_build.cpp src/ui/ui_settings_draw.cpp src/ui/ui_settings_events.cpp src/ui/ui_settings_rows.cpp
-    src/ui/ui_settings_state.cpp src/ui/ui_state.cpp src/ui/ui_toast.cpp
+    src/ui/ui_menu_bindings.cpp src/ui/ui_menu_input.cpp
+    src/ui/ui_overlay.cpp src/ui/ui_renderer.cpp src/ui/ui_rml_hacks.cpp src/ui/ui_runes.cpp
+    src/ui/ui_state.cpp src/ui/ui_toast.cpp
     lib/RmlUi/Backends/RmlUi_Platform_SDL.cpp
     ${GEN}/rsp/aspMain.cpp ${GEN}/rsp/njpgdspMain.cpp)
 target_compile_options(UTRecompiled PRIVATE -fno-strict-aliasing -fms-extensions)

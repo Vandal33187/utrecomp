@@ -294,6 +294,32 @@ text = "    { void ut_smooth_matrix(uint8_t*, gpr, gpr); ut_smooth_matrix(rdram,
 func = "func_800B3EDC"
 text = "    { void ut_smooth_alloc(uint8_t*, gpr, gpr); ut_smooth_alloc(rdram, ctx->r4, ctx->r5); }"
 
+# the ones of skinned models
+[[patches.hook]]
+func = "func_80099D4C"
+text = "    { void ut_smooth_matrix(uint8_t*, gpr, gpr); ut_smooth_matrix(rdram, ctx->r4, ctx->r5); }"
+
+# what goes along with the camera
+[[patches.hook]] # sun and moon
+func = "func_800687E8"
+text = "    { void ut_smooth_scenery(int); ut_smooth_scenery(1); }"
+
+[[patches.hook]] # lens flare
+func = "func_80068F8C"
+text = "    { void ut_smooth_scenery(int); ut_smooth_scenery(2); }"
+
+[[patches.hook]] # glow of lights
+func = "func_8006EC10"
+text = "    { void ut_smooth_scenery(int); ut_smooth_scenery(3); }"
+
+[[patches.hook]] # sky
+func = "func_800A0AC8"
+text = "    { void ut_smooth_scenery(int); ut_smooth_scenery(4); }"
+
+[[patches.hook]] # rain
+func = "func_80069950"
+text = "    { void ut_smooth_scenery(int); ut_smooth_scenery(0); }"
+
 # the camera of a view
 [[patches.hook]]
 func = "func_8009C9D8"
@@ -351,3 +377,24 @@ text = "    { void ut_hud_begin(uint8_t*, gpr); ut_hud_begin(rdram, ctx->r4); }"
 func = "func_8007C490"
 before_vram = 0x80080240
 text = "    { void ut_hud_end(uint8_t*, gpr); ut_hud_end(rdram, ctx->r16); }"
+
+# ---- What's in view, see the end of the camera part of src/ut/features.cpp ----
+
+[[patches.hook]]
+func = "func_8002C6D4"
+text = "    { int ut_in_view(uint8_t*, recomp_context*); ctx->r2 = ut_in_view(rdram, ctx); return; }"
+
+[[patches.hook]]
+func = "func_8002776C"
+before_vram = 0x80027818
+text = "    { void ut_reticle_color(uint8_t*, gpr, gpr, int, int, int); ut_reticle_color(rdram, ctx->r21, ctx->r19, MEM_W(0x44, ctx->r29), MEM_W(0x40, ctx->r29), ctx->r23); }"
+
+# ---- Skipping cutscenes, see skip.cpp ----
+
+[[patches.hook]]
+func = "func_800AB690"
+text = "    { int skip_update(uint8_t*, recomp_context*); if (skip_update(rdram, ctx)) return; }"
+
+[[patches.hook]]
+func = "func_800DB72C"
+text = "    { int skip_sound(void); if (skip_sound()) return; }"

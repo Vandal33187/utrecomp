@@ -3,12 +3,15 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstring>
 #include <numbers>
 
 #include "recomp.h"
+#include "recomp_ui.h"
+#include "ultramodern/renderer_context.hpp"
 
 #include "ap.h"
 #include "hitch.h"
@@ -27,12 +30,19 @@ constexpr uint32_t save_saved_scene = save + 0x54;
 constexpr uint32_t save_health = save + 0x30;
 constexpr uint32_t save_file = save + 0xA44;
 constexpr uint32_t save_game_mode = save + 0xA4C;
+constexpr uint32_t save_cutscene = save + 0x8;
+constexpr uint32_t save_magic_state = save + 0xADE;
+constexpr uint32_t save_next_cutscene = save + 0xB00;
 
 constexpr uint32_t play_scene = 0xA4;
 constexpr uint32_t play_cutscene = 0x1D68;
 constexpr uint32_t play_sram = 0x1F74;
 constexpr uint32_t play_game_over = 0x10A48;
 constexpr uint32_t play_transition = 0x1244B;
+constexpr uint32_t play_paused = 0x1093C, play_paused_debug = 0x1093E;
+constexpr uint32_t play_transition_trigger = 0x11E41;
+constexpr uint32_t play_shooting_gallery = 0x11E88; // more than 1 during the minigame, which has its own item on B
+constexpr uint32_t play_player = 0x1C40, player_no_pause = 0xA9C;
 
 gpr at(uint32_t address) { return (gpr)(int32_t)address; }
 uint32_t word(uint8_t* rdram, uint32_t address) { return (uint32_t)MEM_W(0, at(address)); }
@@ -140,6 +150,39 @@ extern "C" void ut_camera(uint8_t* rdram, recomp_context* ctx, gpr camera_addres
     write(rdram, cam + camera_eye_next, eye);
 }
 
+// ---- what's in view ----
+
+// How much wider the picture is than the N64's
+static float wideness() {
+    constexpr float original = 4.0f / 3.0f;
+    if (ultramodern::renderer::get_graphics_config().ar_option != ultramodern::renderer::AspectRatio::Expand) {
+        return 1;
+    }
+    int width = 0, height = 0;
+    recompui::get_window_size(width, height);
+    return height > 0 ? std::max((float)width / height / original, 1.0f) : 1;
+}
+
+// Stands in for the game's own check whether an actor can be seen: (play, actor, projected position, projected w).
+// The game's stops at the sides of a 4:3 picture and at a short distance to save time, so doors and enemies popped in
+// and out while they were on screen. This one goes by the real width, and up to four times as far.
+extern "C" int ut_in_view(uint8_t* rdram, recomp_context* ctx) {
+    constexpr uint32_t play_z_far = 0x7B4, actor_distance = 0xF4, actor_size = 0xF8, actor_below = 0xFC;
+    constexpr float farther = 4;
+    auto real = [&](uint32_t address) { return std::bit_cast<float>(word(rdram, address)); };
+    uint32_t play = (uint32_t)ctx->r4, actor = (uint32_t)ctx->r5;
+    Vec3 position = read(rdram, (uint32_t)ctx->r6);
+    float w = std::bit_cast<float>((uint32_t)ctx->r7);
+    float distance = real(actor + actor_distance), size = real(actor + actor_size);
+    distance = std::max(distance, std::min(distance * farther, (float)half(rdram, play + play_z_far)));
+    if (!(position.z > -size && position.z < distance + size)) {
+        return 0;
+    }
+    float scale = w < 1 ? 1 : 1 / w;
+    return (std::abs(position.x) - size) * scale < wideness() && (position.y + real(actor + actor_below)) * scale > -1 &&
+           (position.y - size) * scale < 1;
+}
+
 // ---- volumes ----
 
 static float player_volume(int player) {
@@ -162,6 +205,20 @@ extern "C" float ut_sequence_volume(uint8_t* rdram, gpr player, float volume) {
 }
 
 // ---- targeting ----
+
+// The hack colors the arrows around an enemy by how dangerous it is. Once it's let go they fade out in the color they
+// started with, which made them flash yellow, so that one is kept up to date here.
+extern "C" void ut_reticle_color(uint8_t* rdram, gpr attention, gpr target, int red, int green, int blue) {
+    if (target == 0 || (MEM_BU(0x2, target) != 5 && MEM_BU(0x2, target) != 9)) { // enemies and bosses
+        return;
+    }
+    for (int i = 0; i < 3; i++) {
+        gpr arrows = ADD32(attention, 0x50 + i * 0x14);
+        MEM_B(0x10, arrows) = red;
+        MEM_B(0x11, arrows) = green;
+        MEM_B(0x12, arrows) = blue;
+    }
+}
 
 // The game's own option. It's kept in the first bytes of the save memory, next to the files.
 constexpr uint32_t save_targeting = save + 0xAF8;
@@ -194,6 +251,34 @@ void ut::set_hold_targeting(bool hold) {
 
 // ---- autosave ----
 
+// The same as what the game checks before it opens the pause menu, where it's saved normally. The minigames change what's
+// on the buttons, that must not get into the file.
+bool can_save(uint8_t* rdram, uint32_t play) {
+    if (word(rdram, save_file) > 2 || half(rdram, save_health) <= 0) {
+        return false;
+    }
+    if (half(rdram, play + play_paused) != 0 || half(rdram, play + play_paused_debug) != 0 ||
+        half(rdram, play + play_game_over) != 0 || byte(rdram, play + play_transition_trigger) != 0 ||
+        byte(rdram, play + play_transition) != 0 || byte(rdram, play + play_cutscene) != 0) {
+        return false;
+    }
+    if ((int32_t)word(rdram, save_cutscene) >= 0xFFF0 || (uint16_t)half(rdram, save_next_cutscene) >= 0xFFF0) {
+        return false;
+    }
+    if ((int8_t)byte(rdram, play + play_shooting_gallery) > 1) {
+        return false;
+    }
+    int magic = half(rdram, save_magic_state);
+    if (magic == 9 || magic == 10) { // the meter is growing or filling
+        return false;
+    }
+    uint32_t player = word(rdram, play + play_player);
+    if (player == 0 || word(rdram, player + player_no_pause) != 0) {
+        return false;
+    }
+    return true;
+}
+
 // Every frame that isn't paused
 extern "C" void ut_autosave(uint8_t* rdram, recomp_context* ctx, gpr play_address) {
     static int since_save = 0, since_scene = 0, last_scene = -1;
@@ -222,8 +307,7 @@ extern "C" void ut_autosave(uint8_t* rdram, recomp_context* ctx, gpr play_addres
     if (!due || !ut::settings.autosave || since_scene < 3 * 20) {
         return;
     }
-    if (word(rdram, save_file) > 2 || half(rdram, save_health) <= 0 || byte(rdram, play + play_cutscene) != 0 ||
-        byte(rdram, play + play_transition) != 0 || half(rdram, play + play_game_over) != 0) {
+    if (!can_save(rdram, play)) {
         return;
     }
     auto call = [&](void (*function)(uint8_t*, recomp_context*), uint32_t argument) {

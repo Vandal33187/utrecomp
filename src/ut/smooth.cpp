@@ -131,6 +131,12 @@ extern "C" void ut_smooth_actor_end(void) {
     }
 }
 
+// The sky, the sun, its flare and the glow of lights go along with the camera. Zero for what is somewhere else every frame, like rain
+extern "C" void ut_smooth_scenery(int kind) {
+    context = {};
+    context.owner = kind != 0 ? mix(0x53, (uint32_t)kind) : 0;
+}
+
 extern "C" void ut_smooth_skeleton(void) {
     context.skeleton++;
     context.limb = 0;

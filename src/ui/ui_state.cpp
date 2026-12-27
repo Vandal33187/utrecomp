@@ -418,7 +418,6 @@ void deinit_hook() {
         return;
     }
     recompui::hide_all_layers();
-    recompui::shutdown_frontend();
 
     std::lock_guard lock{ ui_state_mutex };
     Rml::Shutdown();

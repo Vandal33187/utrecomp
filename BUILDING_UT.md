@@ -37,15 +37,17 @@ next to the saves in `~/.local/share/UTRecompiled/`.
 
 ## Menus
 
-- The launcher, its Settings, questions and messages are the ones of The Missing Link: Recompiled (`src/ui/`, RmlUi). Its
-  Settings have the options, controls, graphics and volumes. General settings can turn the launcher off.
+- The game opens with its own title screen, there is no launcher. Questions and messages are the ones of The Missing Link:
+  Recompiled (`src/ui/`, RmlUi).
 - Esc, or View on a controller, opens a menu over the game: the tabbed one of Zelda 64: Recompiled, with General,
-  Controls, Graphics, Sound, Mods, Archipelago (F8) and Debug. The launcher's Mods opens it too. Q and E or the bumpers
+  Controls, Graphics, Sound, Mods, Archipelago (F8) and Debug. Q and E or the bumpers
   change the page. It's in `src/ui/ui_overlay.cpp` and `assets/overlay/`; the style sheets, icons and controller picture
   are from Zelda64Recomp 1.2.2 (GPL-3.0, like this).
 
-Both menus take their options from `src/ut/options.cpp`. What those change inside the game is in `src/ut/features.cpp`,
+The menu takes its options from `src/ut/options.cpp`. What those change inside the game is in `src/ut/features.cpp`,
 `hud.cpp` (HUD placement) and `debug.cpp`. The Missing Link's own HUD, pause menu, text boxes and file select aren't used.
+
+During a cutscene, Start twice skips it.
 
 In first person (bow, hookshot, looking around) the mouse aims, and its left button is the item button pressed last.
 
@@ -63,7 +65,8 @@ More in `settings.json` next to the saves.
 Mods have the format of Zelda 64: Recompiled, but have to be made for this game (`game_id = "ultimate_trial"`). Mods for
 Ocarina of Time or Majora's Mask don't work. They go into the `mods` folder (the menu's Mods page opens it, or adds a file):
 
-- `.nrm` are code mods. They can only be turned on or off in the launcher. They run native code, only use ones you trust.
+- `.nrm` are code mods. Turning one on or off counts from the next start. They run native
+  code, only use ones you trust. One that can't be loaded is turned off.
 - `.rtz` are texture packs, these can be changed while playing.
 
 `mods/example` is a small code mod with an option, `build.sh` there builds it. Functions of the game can be replaced or hooked

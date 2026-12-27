@@ -224,6 +224,10 @@ bool save_json_with_backups(const std::filesystem::path& path, const nlohmann::j
         }
 
         output_file << std::setw(4) << json_data;
+        output_file.close();
+        if (output_file.fail()) {
+            return false; // the disk is full, keep the old one
+        }
     }
     return recomp::finalize_output_file_with_backup(path);
 }

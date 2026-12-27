@@ -1,3 +1,127 @@
+diff --git a/librecomp/src/files.cpp b/librecomp/src/files.cpp
+index af6f18d..a6fbdcc 100644
+--- a/librecomp/src/files.cpp
++++ b/librecomp/src/files.cpp
+@@ -1,5 +1,10 @@
+ #include "files.hpp"
+ 
++#ifdef __linux__
++#include <fcntl.h>
++#include <unistd.h>
++#endif
++
+ constexpr std::u8string_view backup_suffix = u8".bak";
+ constexpr std::u8string_view temp_suffix = u8".temp";
+ 
+@@ -28,6 +33,21 @@ std::ofstream recomp::open_output_file_with_backup(const std::filesystem::path&
+     return temp_file_out;
+ }
+ 
++// Makes sure a file is on the disk and not only on its way there
++static void flush_to_disk(const std::filesystem::path& filepath) {
++#ifdef __linux__
++    int file = open(filepath.c_str(), O_RDONLY);
++    if (file >= 0) {
++        fsync(file);
++        close(file);
++    }
++#else
++    (void)filepath;
++#endif
++}
++
++// The new file takes the old one's place in one step, so that there's always a whole one even if the program is killed or
++// the power goes out in the middle of this.
+ bool recomp::finalize_output_file_with_backup(const std::filesystem::path& filepath) {
+     std::filesystem::path backup_path{filepath};
+     backup_path += backup_suffix;
+@@ -35,17 +55,35 @@ bool recomp::finalize_output_file_with_backup(const std::filesystem::path& filep
+     std::filesystem::path temp_path{filepath};
+     temp_path += temp_suffix;
+ 
++    flush_to_disk(temp_path);
++
+     std::error_code ec;
+     if (std::filesystem::exists(filepath, ec)) {
+         std::filesystem::copy_file(filepath, backup_path, std::filesystem::copy_options::overwrite_existing, ec);
+         if (ec) {
+             return false;
+         }
++        flush_to_disk(backup_path);
++    }
++
++    // A link stays a link, what it points to is replaced
++    std::filesystem::path target{filepath};
++    if (std::filesystem::is_symlink(filepath, ec)) {
++        std::filesystem::path real = std::filesystem::canonical(filepath, ec);
++        if (!ec) {
++            target = real;
++        }
++    }
++    std::filesystem::rename(temp_path, target, ec);
++    if (!ec) {
++        return true;
+     }
+-    std::filesystem::copy_file(temp_path, filepath, std::filesystem::copy_options::overwrite_existing, ec);
++    // on another disk
++    std::filesystem::copy_file(temp_path, target, std::filesystem::copy_options::overwrite_existing, ec);
+     if (ec) {
+         return false;
+     }
++    flush_to_disk(target);
+     std::filesystem::remove(temp_path, ec);
+     return true;
+ }
+diff --git a/librecomp/src/pi.cpp b/librecomp/src/pi.cpp
+index d7ebd53..8326f32 100644
+--- a/librecomp/src/pi.cpp
++++ b/librecomp/src/pi.cpp
+@@ -120,6 +120,9 @@ void update_save_file() {
+         if (save_file.good()) {
+             std::lock_guard lock{ save_context.save_buffer_mutex };
+             save_file.write(save_context.save_buffer.data(), save_context.save_buffer.size());
++            // a full disk only shows here, the old save has to stay then
++            save_file.close();
++            saving_failed = save_file.fail();
+         }
+         else {
+             saving_failed = true;
+@@ -160,6 +163,15 @@ void saving_thread_func(RDRAM_ARG1) {
+             save_context.swap_file_ready_sempahore.signal();
+         }
+     }
++
++    // What was saved right before quitting
++    bool save_buffer_updated = false;
++    while (save_context.write_sempahore.tryWait()) {
++        save_buffer_updated = true;
++    }
++    if (save_buffer_updated) {
++        update_save_file();
++    }
+ }
+ 
+ void save_write_ptr(const void* in, uint32_t offset, uint32_t count) {
+@@ -229,6 +241,19 @@ void read_save_file() {
+     // Ensure the save file directory exists.
+     std::filesystem::create_directories(save_file_path.parent_path());
+ 
++    // A save that was cut off while it was written is put aside if the one before it is whole.
++    std::error_code ec, backup_ec;
++    std::filesystem::path backup_path = save_file_path;
++    backup_path += u8".bak";
++    auto size = std::filesystem::file_size(save_file_path, ec);
++    auto backup_size = std::filesystem::file_size(backup_path, backup_ec);
++    if (!ec && !backup_ec && size < save_context.save_buffer.size() && backup_size >= save_context.save_buffer.size()) {
++        std::filesystem::path damaged_path = save_file_path;
++        damaged_path += u8".damaged";
++        std::filesystem::rename(save_file_path, damaged_path, ec);
++        fprintf(stderr, "The save file is damaged, using its backup\n");
++    }
++
+     // Read the save file if it exists.
+     std::ifstream save_file = recomp::open_input_file_with_backup(save_file_path, std::ios_base::binary);
+     if (save_file.good()) {
 diff --git a/librecomp/src/recomp.cpp b/librecomp/src/recomp.cpp
 index 8a03dbd..92b559b 100644
 --- a/librecomp/src/recomp.cpp

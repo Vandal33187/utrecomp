@@ -10,17 +10,15 @@
 #include "ap.h"
 
 namespace {
-std::atomic_bool open = false, launcher = false, pointer = true, typing = false;
+std::atomic_bool open = false, pointer = true, typing = false;
 
 std::mutex mutex;
 std::deque<std::string> history;
 int history_number = 0;
 } // namespace
 
-bool ut::menu_open() { return open || launcher; }
+bool ut::menu_open() { return open; }
 bool ut::menu_pointer() { return pointer; }
-bool ut::launcher_open() { return launcher; }
-void ut::set_launcher(bool on) { launcher = on; }
 
 void ut::set_menu_state(bool now_open, bool now_pointer) {
     open = now_open;

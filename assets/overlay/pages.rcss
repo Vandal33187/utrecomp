@@ -180,7 +180,8 @@ input.text:hover, input.password:hover, input.text:focus, input.password:focus
 	border-top: 1.1dp #FFFFFF19;
 }
 
-.mod-details__note { flex: 1 1 auto; padding: 0 16dp; font-size: 18dp; line-height: 24dp; color: #B97DF2; text-align: left; }
+.mod-details__note { flex: 1 1 0dp; min-width: 0; padding: 0 16dp; font-size: 18dp; line-height: 24dp; color: #B97DF2; text-align: left; }
+.mod-details__buttons .switch, .mod-details__buttons .button { flex: 0 0 auto; }
 .mod-details__buttons .button { margin-left: 16dp; }
 
 .mods__footer

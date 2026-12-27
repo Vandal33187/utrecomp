@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <deque>
 #include <mutex>
@@ -36,11 +37,54 @@ namespace {
     recompui::Layer* layer = nullptr;
     Rml::Element* box = nullptr;
     std::deque<Toast> toasts;
+
+    struct {
+        std::mutex mutex;
+        bool cover = false;
+        std::string prompt;
+    } skip;
+    Rml::Element* skip_cover = nullptr;
+    Rml::Element* skip_prompt = nullptr;
+    std::string shown_prompt;
+    float cover_alpha = 0.0f;
+    clock::time_point last_update;
+
+    // returns true while there's something to show
+    bool update_skip(clock::time_point now) {
+        bool cover;
+        std::string prompt;
+        {
+            std::lock_guard lock{ skip.mutex };
+            cover = skip.cover;
+            prompt = skip.prompt;
+        }
+        float seconds = std::min(std::chrono::duration<float>(now - last_update).count(), 0.1f);
+        last_update = now;
+        float alpha = std::clamp(cover_alpha + (cover ? seconds / 0.12f : -seconds / 0.3f), 0.0f, 1.0f);
+        if (alpha != cover_alpha) {
+            cover_alpha = alpha;
+            skip_cover->SetProperty("opacity", std::to_string(alpha));
+        }
+        if (prompt != shown_prompt) {
+            shown_prompt = prompt;
+            skip_prompt->SetInnerRML(prompt.empty() ? "" : "<div class=\"toast\">" + recompui::rml_escape(prompt) + "</div>");
+        }
+        return alpha > 0.0f || !shown_prompt.empty();
+    }
 } // namespace
+
+void recompui::show_skip(bool cover, const std::string& prompt) {
+    std::lock_guard lock{ skip.mutex };
+    skip.cover = cover;
+    skip.prompt = prompt;
+}
 
 void recompui::init_toast() {
     layer = load_layer(tml::get_asset_path("toast.rml"), false, false);
     box = layer->document->GetElementById("toasts");
+    skip_cover = layer->document->GetElementById("skip-cover");
+    skip_prompt = layer->document->GetElementById("skip-prompt");
+    skip_cover->SetProperty("opacity", "0");
 }
 
 void recompui::show_toast(const std::string& text) {
@@ -68,7 +112,8 @@ void recompui::update_toast() {
         box->RemoveChild(toasts.front().line);
         toasts.pop_front();
     }
-    set_layer_shown(layer, !toasts.empty());
+    bool skipping = update_skip(now);
+    set_layer_shown(layer, !toasts.empty() || skipping);
 
     for (Toast& toast : toasts) {
         float elapsed = std::chrono::duration<float>(now - toast.shown_at).count();

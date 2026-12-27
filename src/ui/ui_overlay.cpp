@@ -176,6 +176,20 @@ namespace {
         }
     }
 
+    // RmlUi only does this for radio buttons inside a <form>
+    void uncheck_others(Rml::Element* chosen) {
+        Rml::Element* list = chosen->GetParentNode();
+        if (list == nullptr || chosen->GetAttribute<Rml::String>("type", "") != "radio" || !chosen->HasAttribute("checked")) {
+            return;
+        }
+        for (int i = 0; i < list->GetNumChildren(); i++) {
+            Rml::Element* other = list->GetChild(i);
+            if (other != chosen && other->GetAttribute<Rml::String>("name", "") == chosen->GetAttribute<Rml::String>("name", "")) {
+                other->RemoveAttribute("checked");
+            }
+        }
+    }
+
     void update_options(int tab) {
         for (Row& row : option_pages[tab].rows) {
             const ut::Option& option = row.option;
@@ -396,7 +410,7 @@ namespace {
 
     std::string details_rml(const ut::Mod& mod, size_t index) {
         const auto& details = mod.details;
-        bool fixed = ut::game_running() && !details.runtime_toggleable;
+        bool fixed = ut::game_running() && !details.runtime_toggleable; // until the next start
         std::string out = "<div class=\"mod-details__header\">" + mod_picture(details.mod_id) +
                           "<div class=\"mod__text\"><div class=\"mod-details__name\">" + rml_escape(details.display_name) +
                           "</div><div class=\"mod-details__version\">" + rml_escape(details.version.to_string()) +
@@ -410,12 +424,14 @@ namespace {
         }
         out += "<p>" + rml_escape(details.description.empty() ? details.short_description : details.description) + "</p></div>";
         out += std::string("<div class=\"mod-details__buttons\"><button class=\"switch") + (mod.enabled ? " on" : "") +
-               "\" id=\"toggle_mod\" act=\"toggle_mod\"" + (fixed || mod.automatic ? " disabled" : "") +
+               "\" id=\"toggle_mod\" act=\"toggle_mod\"" + (mod.automatic ? " disabled" : "") +
                "><div class=\"switch__floater\"/></button><div class=\"mod-details__note\">";
         if (mod.automatic) {
             out += "A currently enabled mod requires this mod.";
+        } else if (mod.waiting) {
+            out += mod.enabled ? "On from the next time you start the game." : "Off from the next time you start the game.";
         } else if (fixed) {
-            out += "This one can only be turned on or off before the game starts.";
+            out += "Turning this one on or off takes a restart of the game.";
         }
         out += "</div>";
         // the first of the texture packs wins
@@ -428,7 +444,6 @@ namespace {
     void update_mods() {
         auto list = ut::mods_list();
         bool running = ut::game_running();
-        set_disabled(by_id("add_mod"), running);
         set_disabled(by_id("rescan"), running);
         Rml::Element* body = by_id("mods_body");
         if (list != shown_mods) {
@@ -751,6 +766,7 @@ namespace {
                     }
                     break;
                 case Rml::EventId::Change:
+                    uncheck_others(target);
                     if (syncing || actor != target) {
                         break;
                     }
@@ -963,7 +979,7 @@ bool recompui::overlay_event(const SDL_Event& event) {
     }
     bool key_down = event.type == SDL_KEYDOWN;
     SDL_Scancode key = key_down ? event.key.keysym.scancode : SDL_SCANCODE_UNKNOWN;
-    if (key == SDL_SCANCODE_F8 && !event.key.repeat && !dialog_open() && !settings_open()) {
+    if (key == SDL_SCANCODE_F8 && !event.key.repeat && !dialog_open()) {
         if (overlay_open()) {
             close_overlay();
         } else {
@@ -972,7 +988,7 @@ bool recompui::overlay_event(const SDL_Event& event) {
         return true;
     }
     if (!overlay_open()) {
-        if (dialog_open() || settings_open() || frontend_shown()) {
+        if (dialog_open()) {
             return false;
         }
         if ((key == SDL_SCANCODE_ESCAPE && !event.key.repeat) || is_menu_button(event)) {
@@ -990,7 +1006,9 @@ bool recompui::overlay_event(const SDL_Event& event) {
     }
     if (key_down) {
         if (key == SDL_SCANCODE_ESCAPE) {
-            press(MenuKey::Start);
+            if (!event.key.repeat) { // still held from opening the menu
+                press(MenuKey::Start);
+            }
             return true;
         }
         if (is_text_field(focused()) && key != SDL_SCANCODE_UP && key != SDL_SCANCODE_DOWN) {

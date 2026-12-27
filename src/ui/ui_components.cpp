@@ -8,9 +8,7 @@ namespace {
 
     constexpr Component list[] = {
         { recompui::init_dialog, recompui::update_dialog, recompui::dialog_event },
-        { recompui::init_settings, recompui::update_settings_overlay, recompui::settings_overlay_event },
         { recompui::init_overlay, recompui::update_overlay, recompui::overlay_event },
-        { recompui::init_frontend, recompui::update_frontend, recompui::frontend_event },
         { recompui::init_toast, recompui::update_toast, nullptr },
     };
 } // namespace

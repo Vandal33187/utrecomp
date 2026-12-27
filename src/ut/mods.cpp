@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <atomic>
+#include <fstream>
+#include <map>
 #include <mutex>
 
 #include <SDL.h>
@@ -16,6 +18,19 @@ std::mutex mutex;
 std::shared_ptr<const std::vector<ut::Mod>> list = std::make_shared<std::vector<ut::Mod>>();
 std::vector<std::string> packs; // ids of the enabled ones
 std::atomic_bool packs_changed = false;
+std::map<std::string, bool> waiting; // code mods to turn on or off at the next start, main thread
+
+std::filesystem::path waiting_file() {
+    return mods::get_mods_directory().parent_path() / "mods_next_start.txt";
+}
+
+void save_waiting() {
+    std::string text;
+    for (auto& [id, on] : waiting) text += (on ? "+" : "-") + id + "\n";
+    std::error_code error;
+    if (text.empty()) std::filesystem::remove(waiting_file(), error);
+    else ut::write_file(waiting_file(), text);
+}
 
 // These run with the runtime's lock on the mods held
 void pack_enabled(mods::ModContext&, const mods::ModHandle& mod) {
@@ -52,6 +67,10 @@ void ut::mods_refresh() {
         }
         mod.automatic = mods::is_mod_auto_enabled(details.mod_id);
         mod.enabled = mod.automatic || mods::is_mod_enabled(details.mod_id);
+        if (auto it = waiting.find(details.mod_id); it != waiting.end() && !mod.automatic && it->second != mod.enabled) {
+            mod.enabled = it->second;
+            mod.waiting = true;
+        }
         mod.details = std::move(details);
         now->push_back(std::move(mod));
     }
@@ -60,8 +79,39 @@ void ut::mods_refresh() {
 }
 
 void ut::mods_enable(const std::string& id, bool on) {
-    mods::enable_mod(id, on);
+    auto now = mods_list();
+    auto mod = std::find_if(now->begin(), now->end(), [&](const Mod& m) { return m.details.mod_id == id; });
+    if (game_running() && mod != now->end() && !mod->details.runtime_toggleable) {
+        if (mods::is_mod_enabled(id) == on) waiting.erase(id);
+        else waiting[id] = on;
+        save_waiting();
+    } else {
+        mods::enable_mod(id, on);
+    }
     mods_refresh();
+}
+
+void ut::mods_apply_waiting() {
+    std::ifstream file{ waiting_file() };
+    for (std::string line; std::getline(file, line);) {
+        if (line.size() > 1) mods::enable_mod(line.substr(1), line[0] == '+');
+    }
+    file.close();
+    save_waiting(); // done with them
+    mods_refresh();
+}
+
+// The message has a line for each, "id: what's wrong". If turning those off wasn't enough, all of them go.
+void ut::mods_turn_off(const std::string& error) {
+    static bool again = false;
+    std::vector<std::string> named, all;
+    for (const mods::ModDetails& details : mods::get_all_mod_details(mod_game_id)) {
+        if (!mods::is_mod_enabled(details.mod_id)) continue;
+        all.push_back(details.mod_id);
+        if (error.find("\n" + details.mod_id + ": ") != std::string::npos) named.push_back(details.mod_id);
+    }
+    for (const std::string& id : named.empty() || again ? all : named) mods::enable_mod(id, false);
+    again = true;
 }
 
 void ut::mods_set_option(const std::string& id, const std::string& option, const mods::ConfigValueVariant& value) {

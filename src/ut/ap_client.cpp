@@ -41,6 +41,7 @@ using socket_t = int;
 #include "json/json.hpp"
 
 #include "ap.h"
+#include "settings.h"
 
 namespace {
 using ap::ItemInfo;
@@ -591,7 +592,7 @@ void save_settings() {
     // the password stays out of the file
     json j = { { "server", s.settings.server }, { "slot", s.settings.slot },
                { "connect_at_start", s.settings.connect_at_start } };
-    std::ofstream{ s.file } << j.dump(4) << "\n";
+    ut::write_file(s.file, j.dump(4, ' ', false, json::error_handler_t::replace) + "\n");
 }
 } // namespace
 

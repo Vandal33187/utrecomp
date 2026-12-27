@@ -1,23 +1,15 @@
-# The Missing Link: Recompiled
+# Ultimate Trial: Recompiled
 
-A native PC port of The Legend of Zelda: The Missing Link, built with [N64: Recompiled](https://github.com/N64Recomp/N64Recomp). The game's code is statically recompiled from the rom you provide and rendered with [RT64](https://github.com/rt64/rt64).
+A native PC port of the Ocarina of Time ROM hack *Ultimate Trial* 1.2.3, made by static recompilation with
+[N64: Recompiled](https://github.com/N64Recomp/N64Recomp) and drawn with [RT64](https://github.com/rt64/rt64). It is based on
+[The Missing Link: Recompiled](https://github.com/Zelllll/tmlrecomp), which is a fork of
+[Zelda 64: Recompiled](https://github.com/Zelda64Recomp/Zelda64Recomp).
 
-This project is a fork of [MM Recomp (Zelda 64: Recompiled)](https://github.com/Zelda64Recomp/Zelda64Recomp).
+**No game data is included. You need your own Ocarina of Time (NTSC 1.0) ROM and the hack's patch to build or play.**
 
-**You need your own copy of Ocarina of Time (NTSC 1.0) to build or play.**
+Building, controls, menus and mods are described in [BUILDING_UT.md](BUILDING_UT.md).
 
-## Building
-
-See [BUILDING.md](BUILDING.md) for setup.
-
-## Repository layout
-
-- [src/](src/) contains the native game code and UI. [patches/](patches/) contains the recompiled game hooks.
-- [assets/](assets/) contains the packaged resources, including the ROM patch.
-- [tools/](tools/) contains the build scripts, recompiler configs, and packaging files.
-- [lib/](lib/) contains the dependencies.
-
-## Credits
+## Credits of The Missing Link: Recompiled
 
 These match the credits at the end of the game.
 

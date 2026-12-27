@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <array>
 #include <functional>
 #include <string>
@@ -40,7 +41,6 @@ namespace ut {
         int camera_invert = invert_none;
         bool background_input = false;
         bool autosave = false;
-        bool launcher = true;
         Bindings bindings;
     };
     extern Settings settings;
@@ -54,14 +54,11 @@ namespace ut {
     void post(std::function<void()> task);
     // on the main thread
     void settings_changed();
+    void write_file(const std::filesystem::path& path, const std::string& text); // whole or not at all
     void change_graphics(const std::function<void(ultramodern::renderer::GraphicsConfig&)>& change);
     void quit();
 
-    // the start-up launcher, on the main thread
-    void start_game();
-    void choose_rom();
     // from any thread
-    bool rom_ready();
     void game_started(uint8_t* rdram);
     bool game_running();
     bool get_hold_targeting();

@@ -20,6 +20,7 @@ namespace ut {
         std::vector<recomp::mods::ConfigValueVariant> values;
         bool enabled = false;
         bool automatic = false; // another mod needs it
+        bool waiting = false; // turned on or off, but only from the next start
     };
 
     std::vector<uint8_t> decompress_rom(std::span<const uint8_t> rom);
@@ -27,7 +28,9 @@ namespace ut {
     void mods_register(); // before the runtime starts
     // on the main thread
     void mods_refresh();
-    void mods_enable(const std::string& id, bool on);
+    void mods_enable(const std::string& id, bool on); // code mods change at the next start once the game runs
+    void mods_apply_waiting(); // those changes, before the game starts
+    void mods_turn_off(const std::string& error); // the ones the runtime's message is about
     void mods_set_option(const std::string& id, const std::string& option, const recomp::mods::ConfigValueVariant& value);
     void mods_move_up(const std::string& id); // the first texture pack wins
     void mods_rescan(); // before the game starts

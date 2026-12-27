@@ -123,6 +123,23 @@ static fs::path config_dir() {
     return path;
 }
 
+// Through another file, so there's always a whole one if the power goes or the disk is full
+void ut::write_file(const fs::path& path, const std::string& text) {
+    fs::path fresh = path;
+    fresh += ".new";
+    std::ofstream file{ fresh, std::ios::binary };
+    file << text;
+    file.close();
+    std::error_code error;
+    if (file) {
+        fs::rename(fresh, path, error);
+    }
+    if (!file || error) {
+        fprintf(stderr, "couldn't write %s\n", path.string().c_str());
+        fs::remove(fresh, error);
+    }
+}
+
 static const char* const device_names[] = { "keyboard", "controller" };
 
 static void save_settings() {
@@ -140,7 +157,6 @@ static void save_settings() {
     j["camera_invert"] = settings.camera_invert;
     j["background_input"] = settings.background_input;
     j["autosave"] = settings.autosave;
-    j["launcher"] = settings.launcher;
     for (int d = 0; d < ut::num_devices; d++) {
         for (int a = 0; a < ut::num_actions; a++) {
             for (const Binding& binding : settings.bindings[d][a]) {
@@ -158,7 +174,7 @@ static void save_settings() {
     j["frame_rate"] = g.rr_option;
     j["frame_rate_manual"] = g.rr_manual_value;
     j["supersampling"] = g.ds_option;
-    std::ofstream{ config_dir() / "settings.json" } << j.dump(4) << "\n";
+    ut::write_file(config_dir() / "settings.json", j.dump(4) + "\n");
 }
 
 GraphicsConfig ut::default_graphics() {
@@ -197,7 +213,6 @@ static void load_settings() {
             settings.camera_invert = j.value("camera_invert", settings.camera_invert) & 3;
             settings.background_input = j.value("background_input", settings.background_input);
             settings.autosave = j.value("autosave", settings.autosave);
-            settings.launcher = j.value("launcher", settings.launcher);
             for (int d = 0; j.contains("bindings") && d < ut::num_devices; d++) {
                 nlohmann::json device = j["bindings"].value(device_names[d], nlohmann::json::object());
                 for (int a = 0; a < ut::num_actions; a++) {
@@ -366,6 +381,13 @@ void reset_audio(uint32_t output_freq) {
                                 .userdata = nullptr };
 
     audio_device = SDL_OpenAudioDevice(nullptr, false, &spec_desired, nullptr, 0);
+    if (audio_device == 0) { // nothing to play on is no reason not to start
+        fprintf(stderr, "No sound: %s\n", SDL_GetError());
+        SDL_AudioQuit();
+        if (SDL_AudioInit("dummy") == 0) {
+            audio_device = SDL_OpenAudioDevice(nullptr, false, &spec_desired, nullptr, 0);
+        }
+    }
     if (audio_device == 0) {
         exit_error("SDL error opening audio device: %s\n", SDL_GetError());
     }
@@ -479,7 +501,12 @@ static void poll_input() {
 
     Uint32 mouse = SDL_GetMouseState(nullptr, nullptr);
     float turn_x = 0, turn_y = 0;
-    if (!ut::menu_open()) { // the menu has the controls then
+    // What was pressed to leave the menu isn't for the game, until it's let go
+    static bool menu_was_open = false;
+    static uint16_t still_held = 0;
+    if (ut::menu_open()) { // it has the controls then
+        menu_was_open = true;
+    } else {
         const Uint8* state = SDL_GetKeyboardState(nullptr);
         auto pressed = [&](int action) {
             for (const Binding& binding : settings.bindings[ut::keyboard][action]) {
@@ -496,6 +523,7 @@ static void poll_input() {
         x += (float)pressed(ut::act_right) - (float)pressed(ut::act_left);
         y += (float)pressed(ut::act_up) - (float)pressed(ut::act_down);
 
+        float pad_x = 0, pad_y = 0;
         for (SDL_GameController* pad : controllers) {
             auto axis = [pad](int a) { return std::clamp(SDL_GameControllerGetAxis(pad, (SDL_GameControllerAxis)a) / 32767.0f, -1.0f, 1.0f); };
             auto strength = [&](int action) {
@@ -516,13 +544,21 @@ static void poll_input() {
                 float length = std::sqrt(px * px + py * py);
                 if (length > settings.deadzone) {
                     float scale = (std::min(length, 1.0f) - settings.deadzone) / (1.0f - settings.deadzone) / length;
-                    to_x += px * scale;
-                    to_y += py * scale;
+                    // The one that's pushed the most. Steam can show the same pad twice, that mustn't double the tilt.
+                    if (std::hypot(px * scale, py * scale) > std::hypot(to_x, to_y)) {
+                        to_x = px * scale;
+                        to_y = py * scale;
+                    }
                 }
             };
-            stick(strength(ut::act_right) - strength(ut::act_left), strength(ut::act_up) - strength(ut::act_down), x, y);
+            stick(strength(ut::act_right) - strength(ut::act_left), strength(ut::act_up) - strength(ut::act_down), pad_x, pad_y);
             stick(axis(SDL_CONTROLLER_AXIS_RIGHTX), -axis(SDL_CONTROLLER_AXIS_RIGHTY), turn_x, turn_y);
         }
+        x += pad_x;
+        y += pad_y;
+        still_held = menu_was_open ? buttons : still_held & buttons;
+        menu_was_open = false;
+        buttons &= ~still_held;
     }
 
     bool click = mouse & SDL_BUTTON_LMASK;
@@ -664,38 +700,16 @@ static void count_blank() {
 
 static bool started = false;
 static std::atomic_bool load_failed = false;
-static std::atomic_bool rom_good = false;
-
-bool ut::rom_ready() {
-    return rom_good;
-}
-
-void ut::start_game() {
-    if (rom_good) {
-        set_launcher(false);
-    }
-}
-
-void ut::choose_rom() {
-    nfdnchar_t* path = nullptr;
-    if (NFD_OpenDialogN(&path, nullptr, 0, nullptr) != NFD_OKAY) {
-        return;
-    }
-    recomp::RomValidationError error = recomp::select_rom(path, game_id);
-    NFD_FreePathN(path);
-    if (error != recomp::RomValidationError::Good) {
-        message_box("That isn't the Ultimate Trial 1.2.3 ROM.");
-    }
-    recomp::check_all_stored_roms();
-    rom_good = recomp::is_rom_valid(game_id);
-}
 
 // from the runtime, for its own errors as well
 static void show_error(const char* text) {
-    message_box(text);
     if (strncmp(text, "Error loading mods", 18) == 0) {
+        ut::mods_turn_off(text);
+        message_box((std::string(text) + "\nThey have been turned off, the menu's Mods page can turn them on again.").c_str());
         load_failed = true;
+        return;
     }
+    message_box(text);
 }
 
 static void update_gfx(void*) {
@@ -703,14 +717,13 @@ static void update_gfx(void*) {
     static bool mods_known = false;
     if (!mods_known) { // the runtime has looked for them by now
         mods_known = true;
-        ut::mods_refresh();
+        ut::mods_apply_waiting();
     }
     if (load_failed.exchange(false)) { // the mods, they can be turned off there
-        started = false;
+        started = false; // and again without them
         ut::game_started(nullptr);
-        ut::set_launcher(true);
     }
-    if (!started && blanks == 5 && !ut::launcher_open()) {
+    if (!started && blanks == 5) {
         started = true;
         load_script();
         recomp::start_game(game_id);
@@ -790,7 +803,7 @@ static bool find_rom() {
         }
         recomp::check_all_stored_roms();
     }
-    while (!recomp::is_rom_valid(game_id) && !ut::launcher_open()) {
+    while (!recomp::is_rom_valid(game_id)) {
         nfdnchar_t* path = nullptr;
         if (NFD_OpenDialogN(&path, nullptr, 0, nullptr) != NFD_OKAY) {
             message_box("Ultimate Trial needs its ROM to run.");
@@ -803,7 +816,6 @@ static bool find_rom() {
         }
         recomp::check_all_stored_roms();
     }
-    rom_good = recomp::is_rom_valid(game_id);
     return true;
 }
 
@@ -933,8 +945,6 @@ int main(int argc, char** argv) {
     ut::hitch_start(config_dir() / "hitches.txt");
     ap::init(config_dir());
     ut::mods_register();
-    // scripted runs go straight to the game
-    ut::set_launcher(settings.launcher && (getenv("UT_INPUT") == nullptr || getenv("UT_LAUNCHER") != nullptr));
 
     recomp::start(version, {}, { .get_rsp_microcode = get_rsp_microcode },
                   { .create_render_context = ut::create_render_context },

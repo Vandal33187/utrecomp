@@ -139,10 +139,6 @@ const std::vector<Option>& ut::general_options() {
                                           "Controllers keep working while another window is in front.<br/><br/><b>This doesn't change the "
                                           "keyboard.</b>",
                                           &Settings::background_input)));
-        out.push_back(toggle("Start-Up Launcher",
-                             "Shows the title screen of the port before the game starts. <b>Code mods can only be changed there.</b><br/><br/>"
-                             "Without it the game starts right away.",
-                             &Settings::launcher));
         return out;
     }();
     return options;
@@ -276,7 +272,6 @@ void ut::reset_general(bool controls) {
         settings.free_camera = fresh.free_camera;
         settings.camera_speed = fresh.camera_speed;
         settings.camera_invert = fresh.camera_invert;
-        settings.launcher = fresh.launcher;
     }
     post(settings_changed);
 }

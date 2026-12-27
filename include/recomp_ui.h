@@ -65,6 +65,8 @@ namespace recompui {
     void init_toast();
     void show_toast(const std::string& text);
     void update_toast();
+    // A black screen while a cutscene is skipped, and the question before it. From any thread.
+    void show_skip(bool cover, const std::string& prompt);
     void init_credits();
     void update_credits();
     void set_credits_frame(int scene, uint32_t frame);

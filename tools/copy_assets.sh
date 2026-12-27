@@ -6,7 +6,6 @@ dest=$(readlink -m "${1:?which folder?}")
 cd "$(dirname "$(readlink -f "$0")")/../assets"
 to="$dest/assets"
 mkdir -p "$to"
-cp --parents -r launcher.rml dialog.rml settings.rml toast.rml rml.rcss ask.rcss settings_page.rcss \
+cp --parents -r dialog.rml toast.rml rml.rcss ask.rcss \
     ChiaroNormal.otf ChiaroBold.otf LatoLatin-Regular.ttf LatoLatin-Bold.ttf Hylian64.ttf promptfont mplus \
-    frontend/title.rcss frontend/{core,ember,shade,leaf_0,leaf_1,leaf_2,leaf_3}.png \
-    pause/{theme.rcss,slab.png,prompt.png} overlay ut "$to"
+    pause/{theme.rcss,slab.png,prompt.png} overlay "$to"
