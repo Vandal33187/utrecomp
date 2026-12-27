@@ -1,15 +1,10 @@
-#include "game_info.h"
+#include "tml_support.h"
 #include "ui_launcher_view.h"
+#include "../ut/menu.h"
+#include "../ut/settings.h"
 
-// Front end: title screen and file select. Drawn over the game's title scene, which runs behind it
-// (patches/frontend.c), and asks the game to load, create, copy and erase files.
-
-std::string version_string;
-
-std::atomic<bool> rom_valid{ false };
-static std::atomic<bool> name_typing{ false };
-
-extern std::vector<recomp::GameEntry> supported_games;
+// Front end: the title screen before the game starts, with Play, Settings, Mods and Quit. Mods with code can only be
+// changed while it's up.
 
 using namespace launcher_view;
 
@@ -17,43 +12,16 @@ namespace launcher_view {
     FrontEnd fe;
     recompui::Layer* layer = nullptr;
     std::thread art_thread;
-    std::atomic<bool> art_cancel{ false };
-    std::thread rom_thread;
-    std::atomic<bool> rom_busy{ false };
-    RomResult rom_result;
 
-    Rml::Element* add_image(Rml::Element* parent, const std::string& src, const char* classes) {
-        Rml::ElementPtr element = parent->GetOwnerDocument()->CreateElement("img");
-        Rml::Element* raw = parent->AppendChild(std::move(element));
+    Rml::Element* add_image(Rml::Element* parent, const std::string& src) {
+        Rml::Element* raw = parent->AppendChild(parent->GetOwnerDocument()->CreateElement("img"));
         raw->SetAttribute("src", src);
-        if (classes != nullptr) {
-            raw->SetClassNames(classes);
-        }
         return raw;
-    }
-
-    // context is open. A new screen fades in after the logo starts moving
-    void animate_reveal(std::chrono::steady_clock::time_point now) {
-        float t = std::chrono::duration<float>(now - fe.reveal_start).count() - fe.reveal_delay;
-        if (t >= reveal_time) {
-            fe.content->RemoveProperty("opacity");
-            fe.reveal_active = false;
-            return;
-        }
-        fe.content->SetProperty("opacity", std::to_string(easing::cubic_out(t / reveal_time)));
     }
 } // namespace launcher_view
 
-recompui::Layer* recompui::launcher_layer() {
-    return layer;
-}
-
 bool recompui::frontend_shown() {
     return layer != nullptr && is_layer_shown(layer);
-}
-
-bool recompui::frontend_typing() {
-    return name_typing.load();
 }
 
 namespace {
@@ -67,58 +35,25 @@ namespace {
             default: return std::nullopt;
         }
     }
+
+    // settings and dialogs in front take the controls
+    bool covered() {
+        return recompui::settings_open() || recompui::overlay_open() || recompui::dialog_open();
+    }
 } // namespace
 
 // Keyboard and controller on the front end, same controls as the other menus (ui_menu_input.h). The mouse goes
 // through the document, see the fe events.
 bool recompui::frontend_event(const SDL_Event& event) {
-    // settings and dialogs in front take the controls
-    if (!frontend_shown() || settings_open() || dialog_open()) {
+    if (!frontend_shown() || covered()) {
         return false;
     }
-    bool typing = fe.screen == Screen::Name;
     if (std::optional<MenuRelease> release = menu_release(event)) {
         fe.repeater.release(release->horizontal, release->vertical);
     }
-    if (event.type == SDL_TEXTINPUT) {
-        if (!typing) {
-            return false;
-        }
-        for (const char* c = event.text.text; *c != '\0'; c++) {
-            if (std::isalnum(static_cast<unsigned char>(*c)) || *c == '-' || *c == '.') {
-                fe.actions.push_back(std::string(":key:") + *c);
-            } else if (*c == ' ') {
-                fe.actions.push_back(":space");
-            }
-        }
-        return true;
-    }
-
-    bool key_down = event.type == SDL_KEYDOWN;
-    bool button_down = event.type == SDL_CONTROLLERBUTTONDOWN;
-    if (key_down && event.key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
-        fe.actions.push_back(":escape");
-        return true;
-    }
-    // any button on the title screen
-    if (fe.screen == Screen::Title && rom_valid && ((key_down && !event.key.repeat) || button_down)) {
-        fe.actions.push_back(":title");
-        return true;
-    }
-    if (typing && key_down) {
-        if (event.key.keysym.scancode == SDL_SCANCODE_BACKSPACE) {
-            fe.actions.push_back(":delete");
-            return true;
-        }
-        // printable keys come in as text
-        SDL_Keycode sym = event.key.keysym.sym;
-        if (sym >= SDLK_SPACE && sym < SDLK_DELETE) {
-            return true;
-        }
-    }
     // Start is also on Apply, which plain menus check first, but here it confirms
-    if (button_down && event.cbutton.button == SDL_CONTROLLER_BUTTON_START) {
-        fe.actions.push_back(typing ? ":done" : ":accept");
+    if (event.type == SDL_CONTROLLERBUTTONDOWN && event.cbutton.button == SDL_CONTROLLER_BUTTON_START) {
+        fe.actions.push_back(":accept");
         return true;
     }
 
@@ -137,11 +72,7 @@ bool recompui::frontend_event(const SDL_Event& event) {
         fe.actions.push_back(":accept");
         return true;
     }
-    if (press->key == MenuKey::Back) {
-        fe.actions.push_back(typing ? ":delete" : ":escape");
-        return true;
-    }
-    return false;
+    return true;
 }
 
 void recompui::update_frontend() {
@@ -153,255 +84,73 @@ void recompui::update_frontend() {
             fe.moves.push_back(*move);
         }
     }
-    // the game boots right away behind the title screen so its file select is ready when needed
-    if (rom_valid && !fe.started && !ultramodern::is_game_started()) {
-        fe.started = true;
-        recomp::start_game(supported_games[0].game_id);
-    }
 
-    {
-        std::lock_guard lock{ rom_result.mutex };
-        if (rom_result.ready) {
-            rom_result.ready = false;
-            if (rom_result.valid) {
-                rom_valid = true;
-                set_screen(Screen::Title);
-                fe.cover_lifted = false;
-                fe.cover_start = -1.0f;
-                fe.shown_time = {};
-                fe.actions.clear();
-                fe.moves.clear();
-            } else {
-                recompui::message_box(rom_result.message.c_str());
-            }
-        }
-    }
-    bool game_started = ultramodern::is_game_started();
-    bool config_open = recompui::settings_open();
-    FrontendState state = get_frontend_state();
-    // the file select going idle while loading a file means gameplay has started, a frame hitch alone doesn't count
-    bool fresh = frontend_fresh();
-    if (!fresh && state.loading) {
-        fe.in_game = true;
-    } else if (!fresh && recompui::hud_active()) {
-        // however the file select was left, the game drawing its interface means the launcher is done
-        fe.in_game = true;
-    } else if (fresh && !state.loading) {
-        fe.in_game = false;
-    }
-    // settings overlay goes over the title, which stays up behind it
-    bool want_shown = !fe.in_game;
+    bool want_shown = ut::launcher_open();
     bool shown = is_layer_shown(layer);
-
-    if (want_shown && !shown && !is_capturing_input()) {
+    if (want_shown && !shown) {
         show_layer(layer);
-        shown = true;
-        // comes back where it was left, selection included
-        fe.cursor_snap = true;
+        // black again until it has faded in
+        fe.shown_time = std::chrono::steady_clock::now();
+        fe.cover_start = -1.0f;
+        fe.cover_opacity = 1.0f;
+        fe.cover->SetProperty("opacity", "1");
         fe.hints_markup.clear();
-        // back after a game
-        if (game_started && fe.screen == Screen::Title) {
-            fe.dirty = true;
-        }
+        fe.actions.clear();
+        fe.moves.clear();
     } else if (!want_shown && shown) {
         hide_layer(layer);
-        shown = false;
-        if (fe.in_game) {
-            // next time it's up is after quitting the game, on the file select
-            fe.screen = Screen::Files;
-            fe.dirty = true;
-        }
+    }
+    if (!want_shown) {
+        return;
     }
 
-    // UI actions run next frame so the elements the event came from still exist
-    if (state.loading || std::chrono::steady_clock::now() - fe.load_sent > std::chrono::seconds(3)) {
-        fe.load_sent = {};
-    }
-    bool load_waiting = fe.load_sent != std::chrono::steady_clock::time_point{};
-    if (config_open || recompui::dialog_open() || state.loading || fe.shown.loading || load_waiting ||
-        fe.cover_opacity > 0.5f || fe.screen != fe.built_screen || fe.reveal_active) {
-        // input for the overlay in front, during a file load, while the screen is still black, or while the next
-        // screen comes in, so mashing a button doesn't run through all of them
+    if (covered() || fe.cover_opacity > 0.5f) {
+        // input for what's in front, or while the screen is still black
         fe.actions.clear();
         fe.moves.clear();
     }
-    Screen before = fe.screen;
-    while (!fe.actions.empty() && fe.screen == before) {
-        std::string action = fe.actions.front();
-        fe.actions.pop_front();
-        do_action(action);
-    }
+    // UI actions run next frame so the elements the event came from still exist
+    std::deque<std::string> actions = std::move(fe.actions);
     fe.actions.clear();
-    name_typing = shown && fe.screen == Screen::Name;
-    if (!fe.has_shown || state_changed(fe.shown, state)) {
-        // keep the viewed file in sync with the game
-        fe.shown = state;
-        fe.has_shown = true;
-        fe.dirty = true;
-    }
-    if (state.loading && !fe.was_loading) {
-        fe.dirty = true;
-    }
-    fe.was_loading = state.loading;
-
-    if (shown) {
-        auto now = std::chrono::steady_clock::now();
-        if (fe.shown_time == std::chrono::steady_clock::time_point{}) {
-            fe.shown_time = now;
-        }
-        float seconds = std::chrono::duration<float>(now - fe.shown_time).count();
-        float dt = fe.cursor_time == std::chrono::steady_clock::time_point{}
-                       ? 0.0f
-                       : std::min(0.05f, std::chrono::duration<float>(now - fe.cursor_time).count());
-        fe.cursor_time = now;
-
-        // black until the title scene is ready, a ROM picked at the launcher takes a moment to start
-        if (!fe.scene_seen && rom_valid && fresh && state.ready) {
-            fe.scene_seen = true;
-            fe.dirty = true; // Replace the loading message once the title can accept input.
-        }
-        float bg_target = fe.scene_seen ? 0.0f : 1.0f;
-        // start in the right state, fading in from nothing showed what was behind it
-        float bg_alpha = fe.bg_alpha < 0.0f ? bg_target : fe.bg_alpha;
-        easing::approach(bg_alpha, bg_target, background_tau, dt);
-        if (std::abs(bg_alpha - bg_target) < 0.004f) {
-            bg_alpha = bg_target;
-        }
-        if (fe.bg_alpha != bg_alpha) {
-            fe.bg_alpha = bg_alpha;
-            fe.bg->SetProperty("opacity", std::to_string(bg_alpha));
-        }
-        if (!fe.cover_lifted) {
-            bool ready = fe.fx_built && (fe.scene_seen || !rom_valid);
-            if (fe.cover_start < 0.0f && (ready || seconds > cover_wait_max)) {
-                fe.cover_start = seconds;
-            }
-            float lift = fe.cover_start < 0.0f ? 0.0f : std::min(1.0f, (seconds - fe.cover_start) / cover_lift_time);
-            if (lift >= 1.0f || fe.shown.loading) {
-                // handed to the stylesheet, which lowers it while a file loads
-                fe.cover->RemoveProperty("opacity");
-                fe.cover->RemoveProperty("transition");
-                fe.cover_lifted = true;
-                fe.cover_opacity = 0.0f;
-            } else {
-                fe.cover_opacity = 1.0f - easing::smoothstep(lift);
-                fe.cover->SetProperty("transition", "none");
-                fe.cover->SetProperty("opacity", std::to_string(fe.cover_opacity));
-            }
-        }
-        fe.body->SetClass("leaving", fe.shown.loading);
-        if (fe.fx_ready) {
-            if (!fe.fx_built) {
-                build_fx();
-            }
-            animate_fx(seconds);
-        }
-        if (fe.reveal_active) {
-            animate_reveal(now);
-        }
-        fe.body->SetClass("behind", config_open);
-        if (!config_open) {
-            update_selection(dt);
-            update_hints();
-        }
-    } else {
-        fe.cursor_time = {};
-        fe.moves.clear();
-        fe.shown_time = {};
-        fe.bg_alpha = -1.0f;
-        fe.cover_lifted = false;
-        fe.cover_start = -1.0f;
-        fe.cover_opacity = 1.0f;
-        if (fe.fx_built) {
-            reset_fx();
-        }
+    if (!actions.empty()) {
+        do_action(actions.front());
     }
 
-    if (!shown || !fe.dirty) {
-        return;
+    float seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - fe.shown_time).count();
+    if (fe.cover_opacity > 0.0f) {
+        if (fe.cover_start < 0.0f && (fe.fx_built || seconds > cover_wait_max)) {
+            fe.cover_start = seconds;
+        }
+        float lift = fe.cover_start < 0.0f ? 0.0f : std::min(1.0f, (seconds - fe.cover_start) / cover_lift_time);
+        fe.cover_opacity = 1.0f - easing::smoothstep(lift);
+        fe.cover->SetProperty("opacity", std::to_string(fe.cover_opacity));
     }
-    fe.dirty = false;
+    if (fe.fx_ready) {
+        if (!fe.fx_built) {
+            build_fx();
+        }
+        animate_fx(seconds);
+    }
 
-    // while a file loads the screen holds as the cover comes down
-    if (fe.shown.loading) {
-        fe.sels.clear();
-        return;
-    }
+    // choosing a ROM goes from one to the other
+    fe.screen = ut::rom_ready() ? Screen::Menu : Screen::Title;
     std::string markup = screen_rml();
-    fe.sels = build_sels;
-    bool same_screen = !fe.markup.empty() && fe.screen == fe.built_screen;
-    if (markup == fe.markup && same_screen) {
-        return;
+    if (markup != fe.markup) {
+        fe.markup = markup;
+        fe.sels = build_sels;
+        fe.sel = 0;
+        fe.screen_el->SetInnerRML(markup);
+        Rml::ElementList picks;
+        fe.screen_el->GetElementsByClassName(picks, "sel");
+        fe.sel_els.assign(picks.begin(), picks.end());
+        fe.layout_dirty = true;
     }
-    bool small = fe.screen != Screen::Title && fe.screen != Screen::Menu;
-    if (!same_screen) {
-        fe.reveal_active = true;
-        fe.reveal_start = std::chrono::steady_clock::now();
-        fe.reveal_delay = small != fe.body->IsClassSet("small") ? reveal_after_logo : 0.0f;
-        fe.content->SetProperty("opacity", "0");
-        fe.cursor_snap = true;
-    }
-    fe.built_screen = fe.screen;
-    fe.markup = markup;
-    fe.screen_el->SetInnerRML(markup);
-    // keep the selection on the same spot when rebuilt for typing
-    fe.sel_els.clear();
-    Rml::ElementList picks;
-    fe.screen_el->GetElementsByClassName(picks, "sel");
-    fe.sel_els.assign(picks.begin(), picks.end());
-    fix_selection();
-    fe.layout_dirty = true;
-    fe.body->SetClass("small", small);
-    fe.body->SetClass("waiting", fe.screen == Screen::Title && rom_valid);
-}
 
-namespace {
-    struct {
-        std::mutex mutex;
-        recompui::FrontendState state;
-        std::chrono::steady_clock::time_point time{};
-        uint32_t seq = 0;
-        uint32_t request[6] = {};
-    } incoming;
-} // namespace
-
-void recompui::set_frontend_state(FrontendState&& state) {
-    std::lock_guard lock{ incoming.mutex };
-    incoming.state = std::move(state);
-    incoming.time = std::chrono::steady_clock::now();
-}
-
-recompui::FrontendState recompui::get_frontend_state() {
-    std::lock_guard lock{ incoming.mutex };
-    return incoming.state;
-}
-
-bool recompui::frontend_fresh() {
-    std::lock_guard lock{ incoming.mutex };
-    return incoming.time != std::chrono::steady_clock::time_point{} &&
-           std::chrono::steady_clock::now() - incoming.time < std::chrono::milliseconds(250);
-}
-
-void recompui::frontend_request(FrontendRequest kind, uint32_t a, uint32_t b, const uint8_t* name) {
-    std::lock_guard lock{ incoming.mutex };
-    incoming.request[1] = static_cast<uint32_t>(kind);
-    incoming.request[2] = a;
-    incoming.request[3] = b;
-    incoming.request[4] = 0;
-    incoming.request[5] = 0;
-    if (name != nullptr) {
-        for (int i = 0; i < 4; i++) {
-            incoming.request[4] |= static_cast<uint32_t>(name[i]) << (24 - i * 8);
-            incoming.request[5] |= static_cast<uint32_t>(name[i + 4]) << (24 - i * 8);
-        }
-    }
-    incoming.request[0] = ++incoming.seq;
-}
-
-void recompui::frontend_pending(uint32_t* words) {
-    std::lock_guard lock{ incoming.mutex };
-    for (int i = 0; i < 6; i++) {
-        words[i] = incoming.request[i];
+    bool behind = settings_open() || overlay_open();
+    fe.doc->SetClass("behind", behind);
+    if (!behind) {
+        update_selection();
+        update_hints();
     }
 }
 
@@ -414,7 +163,7 @@ namespace {
         return element;
     }
 
-    // Mouse on the front end: click picks, hover selects, wheel moves the selection, right button goes back
+    // Mouse on the front end: click picks, hover selects, wheel moves the selection
     class FrontendListener : public Rml::EventListener {
         void ProcessEvent(Rml::Event& event) override {
             using clock = std::chrono::steady_clock;
@@ -425,45 +174,28 @@ namespace {
                     if (Rml::Element* el = with_attribute(target, "fe-click")) {
                         // a double click shouldn't also pick what the first click brought up under the pointer
                         static clock::time_point last_pick{};
-                        static clock::time_point last_type{};
-                        static std::string last_typed;
-                        std::string action = el->GetAttribute<Rml::String>("fe-click", "");
-                        bool typed =
-                            action.rfind("key:", 0) == 0 || action == "space" || action == "delete" || action == "case";
-                        if (typed) {
-                            if (action == last_typed && now - last_type < std::chrono::milliseconds(120)) {
-                                return;
-                            }
-                            last_typed = action;
-                            last_type = now;
-                        } else {
-                            if (now - last_pick < std::chrono::milliseconds(200)) {
-                                return;
-                            }
-                            last_pick = now;
+                        if (now - last_pick < std::chrono::milliseconds(200)) {
+                            return;
                         }
-                        fe.actions.push_back(":" + action);
+                        last_pick = now;
+                        fe.actions.push_back(":" + el->GetAttribute<Rml::String>("fe-click", ""));
                     }
                     break;
                 case Rml::EventId::Mousemove:
                     if (Rml::Element* el = with_attribute(target, "fe-hover")) {
-                        fe.actions.push_back(":hover:" + el->GetAttribute<Rml::String>("fe-hover", ""));
+                        int index = el->GetAttribute<int>("fe-hover", 0);
+                        if (index >= 0 && index < static_cast<int>(fe.sels.size())) {
+                            fe.sel = index;
+                        }
                     }
                     break;
                 case Rml::EventId::Mousescroll: {
                     // one step per notch, trackpad scroll streams get thinned out
                     static clock::time_point last_scroll{};
                     float delta = event.GetParameter<float>("wheel_delta_y", 0.0f);
-                    bool steers = fe.screen != Screen::Name && !(fe.screen == Screen::Title && rom_valid);
-                    if (delta != 0.0f && steers && now - last_scroll >= std::chrono::milliseconds(70)) {
+                    if (delta != 0.0f && now - last_scroll >= std::chrono::milliseconds(70)) {
                         last_scroll = now;
                         fe.moves.push_back(delta > 0.0f ? Move::Down : Move::Up);
-                    }
-                    break;
-                }
-                case Rml::EventId::Mousedown: {
-                    if (event.GetParameter<int>("button", 0) == 1 && fe.screen != Screen::Title) {
-                        fe.actions.push_back(":escape");
                     }
                     break;
                 }
@@ -474,33 +206,19 @@ namespace {
 } // namespace
 
 void recompui::init_frontend() {
-    rom_valid = recomp::is_rom_valid(supported_games[0].game_id);
-    version_string = recomp::get_project_version().to_string();
     layer = recompui::load_layer(tml::get_asset_path("launcher.rml"), true, true);
     load_logo_art();
-    Rml::ElementDocument* doc = layer->document;
-    fe.bg = doc->GetElementById("bg");
-    fe.cover = doc->GetElementById("cover");
-    fe.content = doc->GetElementById("content");
-    fe.screen_el = doc->GetElementById("screen");
-    fe.cursor = doc->GetElementById("cursor");
-    for (Rml::Element*& corner : fe.corners) {
-        corner = add_image(fe.cursor, image_src(std::string(game::file_art) + "focus.png"), nullptr);
-    }
-    fe.hints = doc->GetElementById("hints");
-    fe.doc = doc;
-    fe.body = doc;
-    for (const char* type : { "click", "mousemove", "mousescroll", "mousedown" }) {
-        doc->AddEventListener(type, &frontend_listener);
+    fe.doc = layer->document;
+    fe.cover = fe.doc->GetElementById("cover");
+    fe.screen_el = fe.doc->GetElementById("screen");
+    fe.hints = fe.doc->GetElementById("hints");
+    for (const char* type : { "click", "mousemove", "mousescroll" }) {
+        fe.doc->AddEventListener(type, &frontend_listener);
     }
 }
 
 void recompui::shutdown_frontend() {
-    art_cancel = true;
     if (art_thread.joinable()) {
         art_thread.join();
-    }
-    if (rom_thread.joinable()) {
-        rom_thread.join();
     }
 }

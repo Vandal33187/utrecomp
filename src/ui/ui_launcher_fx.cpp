@@ -1,19 +1,15 @@
 #include "ui_launcher_view.h"
 
-// TML's title effects: the logo in its fire (ui_launcher_flame.cpp), the leaves falling through the title scene, and
-// the sunlight and fireflies (ui_launcher_light.cpp).
+#include "game_info.h"
+#include "../../lib/rt64/src/contrib/stb/stb_image.h"
 
-namespace launcher_view {
-    void build_light();
-    void animate_light(float t, float fade);
-} // namespace launcher_view
+// The title effects: the logo in its glow (ui_launcher_flame.cpp) and the leaves falling behind it.
 
 namespace {
-    constexpr launcher_view::Flame logo_flame = { "frontend", 512.0f, 306.0f, 53.0f, 88.0f, 406.0f };
     constexpr int leaf_count = 10;
     constexpr int leaf_colors = 4;
 
-    // one leaf falling through the title scene
+    // one leaf falling behind the logo
     struct Leaf {
         Rml::Element* element = nullptr;
         float x = 0.0f; // 0 to 1 across the screen
@@ -36,9 +32,9 @@ namespace launcher_view {
         return recompui::image_src("frontend/leaf_" + std::to_string(color) + ".png");
     }
 
-    // decoded on another thread, the fire alone is 72 frames
+    // decoded on another thread
     void load_logo_art() {
-        std::vector<char> bytes = recompui::read_asset("tml_logo.png");
+        std::vector<char> bytes = recompui::read_asset(game::logo);
         int w = 0, h = 0, channels = 0;
         if (!stbi_info_from_memory(reinterpret_cast<const stbi_uc*>(bytes.data()), static_cast<int>(bytes.size()), &w,
                                    &h, &channels)) {
@@ -48,19 +44,18 @@ namespace launcher_view {
         fe.logo_px_h = h;
         fe.logo_dp_per_px = logo_box_dp / w;
         art_thread = std::thread([]() {
-            for (const char* name : { "tml_logo.png", "frontend/logo_shadow.png", "frontend/shade.png",
-                                      "frontend/shaft.png", "frontend/firefly.png" }) {
+            for (const char* name : { game::logo, game::logo_shadow, "frontend/shade.png" }) {
                 recompui::image_src(name);
             }
             for (int i = 0; i < leaf_colors; i++) {
                 leaf_src(i);
             }
-            load_flame_art(logo_flame);
+            load_flame_art();
             fe.fx_ready = true;
         });
     }
 
-    // context is open, the art is loaded
+    // the art is loaded
     void build_fx() {
         Rml::ElementDocument* doc = layer->document;
         float k = fe.logo_dp_per_px;
@@ -70,7 +65,7 @@ namespace launcher_view {
         logo->SetProperty("top", to_dp(0.0f));
         logo->SetProperty("width", to_dp(fe.logo_px_w * k));
         logo->SetProperty("height", to_dp(fe.logo_px_h * k));
-        logo->SetAttribute("src", recompui::image_src("tml_logo.png"));
+        logo->SetAttribute("src", recompui::image_src(game::logo));
         // logo shadow, slightly below it
         Rml::Element* shadow = doc->GetElementById("logo-shadow");
         float pad = logo_shadow_pad * k;
@@ -79,10 +74,9 @@ namespace launcher_view {
         shadow->SetProperty("top", to_dp(-pad + logo_shadow_drop_dp));
         shadow->SetProperty("width", to_dp((fe.logo_px_w + logo_shadow_pad * 2) * k));
         shadow->SetProperty("height", to_dp((fe.logo_px_h + logo_shadow_pad * 2) * k));
-        shadow->SetAttribute("src", recompui::image_src("frontend/logo_shadow.png"));
+        shadow->SetAttribute("src", recompui::image_src(game::logo_shadow));
         doc->GetElementById("shade")->SetAttribute("src", recompui::image_src("frontend/shade.png"));
-        build_light();
-        build_flame(logo_flame);
+        build_flame();
 
         // leaves falling through the scene, the smaller ones farther away: slower and darker
         Rml::Element* leaves = doc->GetElementById("leaves");
@@ -109,15 +103,9 @@ namespace launcher_view {
         fe.fx_built = true;
     }
 
-    void reset_fx() {
-        reset_flame();
-    }
-
-    // context is open
     void animate_fx(float t) {
         float fade = std::min(1.0f, t / 1.4f);
         animate_flame(t, fade);
-        animate_light(t, fade);
 
         float height = fe.doc->GetClientHeight() + 80.0f;
         for (Leaf& l : falling) {

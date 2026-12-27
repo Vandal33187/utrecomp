@@ -281,7 +281,6 @@ namespace settings_view {
     }
 
     void enter_view(View& view) {
-        recompui::config::discard_graphics();
         // the controls page starts on whichever device was used last
         recomp::InputDevice last_device = recomp::get_last_input_device();
         if (last_device == recomp::InputDevice::Controller || last_device == recomp::InputDevice::Keyboard) {
@@ -332,7 +331,6 @@ namespace settings_view {
             recomp::cancel_scanning_input();
         }
         view.drag_row = -1;
-        tml::save_config();
         view.entered = false;
     }
 } // namespace settings_view

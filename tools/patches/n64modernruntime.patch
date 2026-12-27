@@ -88,3 +88,120 @@ index 46f63f1..564d283 100644
          if (new_total_vis > total_vis + 1) {
              //printf("Skipped % " PRId64 " frames in VI interupt thread!\n", new_total_vis - total_vis - 1);
          }
+diff --git a/ultramodern/src/timer.cpp b/ultramodern/src/timer.cpp
+index d36ffcc..ec61e75 100644
+--- a/ultramodern/src/timer.cpp
++++ b/ultramodern/src/timer.cpp
+@@ -1,6 +1,7 @@
+ #include <thread>
+ #include <variant>
+-#include <set>
++#include <algorithm>
++#include <map>
+ #include "blockingconcurrentqueue.h"
+ 
+ #include "ultramodern/ultra64.h"
+@@ -29,8 +30,18 @@ struct OSTimer {
+     OSMesg msg;
+ };
+ 
++// The timer thread works on copies. Games put timers on the stack and reuse the memory right after osStopTimer,
++// which can be before the thread gets to handle that.
++struct ActiveTimer {
++    OSTime interval;
++    OSTime timestamp;
++    PTR(OSMesgQueue) mq;
++    OSMesg msg;
++};
++
+ struct AddTimerAction {
+     PTR(OSTimer) timer;
++    ActiveTimer state;
+ };
+ 
+ struct RemoveTimerAction {
+@@ -70,28 +81,14 @@ void timer_thread(RDRAM_ARG1) {
+     ultramodern::set_native_thread_name("Timer Thread");
+     ultramodern::set_native_thread_priority(ultramodern::ThreadPriority::VeryHigh);
+ 
+-    // Lambda comparator function to keep the set ordered
+-    auto timer_sort = [PASS_RDRAM1](PTR(OSTimer) a_, PTR(OSTimer) b_) {
+-        OSTimer* a = TO_PTR(OSTimer, a_);
+-        OSTimer* b = TO_PTR(OSTimer, b_);
++    // Timers that are currently active, by their address
++    std::map<PTR(OSTimer), ActiveTimer> active_timers{};
+ 
+-        // Order by timestamp if the timers have different timestamps
+-        if (a->timestamp != b->timestamp) {
+-            return a->timestamp < b->timestamp;
+-        }
+-
+-        // If they have the exact same timestamp then order by address instead
+-        return a < b;
+-    };
+-
+-    // Ordered set of timers that are currently active
+-    std::set<PTR(OSTimer), decltype(timer_sort)> active_timers{timer_sort};
+-    
+     // Lambda to process a timer action to handle adding and removing timers
+     auto process_timer_action = [&](const Action& action) {
+         // Determine the action type and act on it
+         if (const auto* add_action = std::get_if<AddTimerAction>(&action)) {
+-            active_timers.insert(add_action->timer);
++            active_timers.insert_or_assign(add_action->timer, add_action->state);
+         } else if (const auto* remove_action = std::get_if<RemoveTimerAction>(&action)) {
+             active_timers.erase(remove_action->timer);
+         }
+@@ -111,30 +108,29 @@ void timer_thread(RDRAM_ARG1) {
+         }
+ 
+         // Get the timer that's closest to running out
+-        PTR(OSTimer) cur_timer_ = *active_timers.begin();
+-        OSTimer* cur_timer = TO_PTR(OSTimer, cur_timer_);
+-
+-        // Remove the timer from the queue (it may get readded if waiting is interrupted)
+-        active_timers.erase(cur_timer_);
++        auto next = std::min_element(active_timers.begin(), active_timers.end(), [](const auto& a, const auto& b) {
++            return a.second.timestamp < b.second.timestamp;
++        });
+ 
+         // Determine how long to wait to reach the timer's timestamp
+-        auto wait_duration = ticks_to_timepoint(cur_timer->timestamp) - std::chrono::high_resolution_clock::now();
++        auto wait_duration = ticks_to_timepoint(next->second.timestamp) - std::chrono::high_resolution_clock::now();
+ 
+         // Wait for either the duration to complete or a new action to come through
+         if (wait_duration.count() >= 0 && timer_context.action_queue.wait_dequeue_timed(cur_action, wait_duration)) {
+-            // Timer was interrupted by a new action 
+-            // Add the current timer back to the queue (done first in case the action is to remove this timer)
+-            active_timers.insert(cur_timer_);
+-            // Process the new action
+             process_timer_action(cur_action);
+         }
+         else {
+             // Waiting for the timer completed, so send the timer's message to its message queue
+-            osSendMesg(PASS_RDRAM cur_timer->mq, cur_timer->msg, OS_MESG_NOBLOCK);
++            ActiveTimer& timer = next->second;
++            if (timer.mq != NULLPTR) {
++                osSendMesg(PASS_RDRAM timer.mq, timer.msg, OS_MESG_NOBLOCK);
++            }
+             // If the timer has a specified interval then reload it with that value
+-            if (cur_timer->interval != 0) {
+-                cur_timer->timestamp = cur_timer->interval + time_now();
+-                active_timers.insert(cur_timer_);
++            if (timer.interval != 0) {
++                timer.timestamp = timer.interval + time_now();
++            }
++            else {
++                active_timers.erase(next);
+             }
+         }
+     }
+@@ -192,7 +188,7 @@ extern "C" int osSetTimer(RDRAM_ARG PTR(OSTimer) t_, OSTime countdown, OSTime in
+     t->mq = mq;
+     t->msg = msg;
+ 
+-    timer_context.action_queue.enqueue(AddTimerAction{ t_ });
++    timer_context.action_queue.enqueue(AddTimerAction{ t_, { t->interval, t->timestamp, mq, msg } });
+ 
+     return 0;
+ }

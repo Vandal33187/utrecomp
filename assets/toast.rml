@@ -14,20 +14,34 @@
 				color: #f2f2f2;
 			}
 
-			#toast
+			/* above the minimap */
+			#toasts
 			{
 				position: absolute;
 				right: 40dp;
-				bottom: 34dp;
+				bottom: 370dp;
+				width: 900dp;
+				text-align: right;
+			}
+
+			.line
+			{
+				margin-top: 8dp;
+			}
+
+			.toast
+			{
+				display: inline-block;
 				padding: 8dp 18dp;
 				border-radius: 6dp;
 				background-color: #1c130bd0;
-				font-size: 20dp;
-				line-height: 20dp;
+				font-size: 24dp;
+				line-height: 28dp;
+				text-align: left;
 			}
 		</style>
 	</head>
 	<body>
-		<div id="toast"/>
+		<div id="toasts"/>
 	</body>
 </rml>

@@ -1,0 +1,247 @@
+/* The overlay's own parts, next to the stylesheet of Zelda 64: Recompiled. The mods page has the look its code gives it
+   there (src/ui/ui_mod_menu.cpp and ui_mod_details_panel.cpp). */
+body
+{
+	/* over the launcher, under dialogs */
+	z-index: 20;
+	width: 100%;
+	height: 100%;
+}
+
+panel.config
+{
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+/* seven tabs next to the two buttons */
+.tab { padding: 20dp 16dp; font-size: 30dp; letter-spacing: 2dp; }
+@media (max-aspect-ratio: 3/2)
+{
+	.tab { font-size: 24dp; letter-spacing: 1dp; }
+}
+
+.config__hz-wrapper > .config__wrapper { flex: 1 1 50%; width: 50%; }
+
+panel.config p b { font-weight: bold; }
+b { font-weight: bold; }
+
+.overlay-list
+{
+	overflow: hidden auto;
+	height: 100%;
+}
+
+.overlay-list .config-option
+{
+	flex: 0 0 auto;
+	margin: 12dp 0dp 18dp;
+}
+
+/* a text option, and the fields of the Archipelago page */
+input.text, input.password
+{
+	padding: 12dp 14dp;
+	height: 48dp;
+	line-height: 24dp;
+	border-width: 1.1dp;
+	border-color: #FFFFFF80;
+	border-radius: 12dp;
+	background-color: #FFFFFF0D;
+	color: #F2F2F2;
+	font-size: 20dp;
+	cursor: text;
+	focus: auto;
+	tab-index: auto;
+	nav-up: auto;
+	nav-down: auto;
+}
+
+input.text:hover, input.password:hover, input.text:focus, input.password:focus
+{
+	border-color: #FFFFFFCC;
+	background-color: #FFFFFF33;
+}
+
+.config-debug__select-wrapper input.text, .config-debug__select-wrapper input.password
+{
+	height: 48dp;
+	padding: 12dp 14dp;
+}
+
+.config-debug__select-wrapper select selectbox
+{
+	max-height: 420dp;
+	overflow: hidden auto;
+}
+
+.config-debug__select-label { white-space: nowrap; }
+.config-debug-option__label { white-space: normal; }
+
+.config-debug .config-option__tab-label { flex: 0 0 auto; }
+.config-debug input.radio { flex: 0 0 0dp; width: 0; min-width: 0; }
+
+.debug-note
+{
+	padding: 12dp 20dp 4dp;
+	color: #E9CD35;
+}
+
+.button { padding: 15dp 23dp; }
+.button[disabled] { cursor: default; }
+
+/* mods */
+.mods { display: flex; flex-direction: column; }
+.mods__body { display: flex; flex: 1 1 100%; flex-direction: row; width: 100%; height: 100%; overflow: hidden; }
+.mods__list
+{
+	display: block;
+	flex: 1 1 100%;
+	width: auto;
+	height: 100%;
+	overflow: hidden auto;
+	background-color: #00000059;
+}
+
+.mods__empty
+{
+	display: flex;
+	flex: 1 1 100%;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	font-size: 36dp;
+	letter-spacing: 2.52dp;
+}
+
+.mod
+{
+	display: flex;
+	flex-direction: row;
+	width: 100%;
+	height: 128dp;
+	padding: 4dp;
+	border-width: 0dp;
+	border-left-width: 2dp;
+	border-color: #F2F2F20C;
+	background-color: #F2F2F20C;
+	color: #F2F2F2;
+	text-align: left;
+	cursor: pointer;
+	focus: auto;
+	tab-index: auto;
+	nav-up: auto;
+	nav-down: auto;
+	nav-left: auto;
+	nav-right: auto;
+	opacity: 0.5;
+}
+
+.mod.enabled { opacity: 1; }
+.mod:hover, .mod:focus { border-color: #F2F2F240; }
+.mod.chosen { border-color: #F2F2F2A0; background-color: #1A1820; color: #FFFFFF; }
+.rmlui-window:not([mouse-active]) .mod:focus { border-color: #17D6E8; animation: blue-pulse 0.75s infinite; }
+
+.mod__picture
+{
+	width: 120dp;
+	min-width: 120dp;
+	height: 120dp;
+	background-color: #BEB8DB19;
+}
+
+.mod__text { width: auto; flex: 1 1 auto; margin-left: 16dp; padding: 8dp 0; max-height: 120dp; overflow: hidden; }
+.mod__name { font-size: 28dp; letter-spacing: 3.08dp; line-height: 28dp; font-weight: bold; }
+.mod__short { margin-top: 8dp; font-size: 20dp; line-height: 24dp; color: #CCCCCC; }
+
+.mod-details { display: flex; flex: 1 1 100%; flex-direction: column; width: auto; height: 100%; background-color: #BEB8DB19; }
+.mod-details__header
+{
+	display: flex;
+	flex: 0 0 auto;
+	padding: 16dp;
+	background-color: #00000059;
+	border-bottom: 1.1dp #FFFFFF19;
+}
+
+.mod-details__header .mod__picture { width: 100dp; min-width: 100dp; height: 100dp; }
+.mod-details__name { font-size: 36dp; letter-spacing: 2.52dp; line-height: 40dp; font-weight: bold; }
+.mod-details__version { margin-top: 12dp; font-size: 28dp; line-height: 28dp; }
+.mod-details__body { flex: 1 1 100%; padding: 16dp; overflow: hidden auto; text-align: left; font-size: 24dp; line-height: 32dp; white-space: pre-line; }
+.mod-details__buttons
+{
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: space-between;
+	padding: 16dp;
+	background-color: #00000059;
+	border-top: 1.1dp #FFFFFF19;
+}
+
+.mod-details__note { flex: 1 1 auto; padding: 0 16dp; font-size: 18dp; line-height: 24dp; color: #B97DF2; text-align: left; }
+.mod-details__buttons .button { margin-left: 16dp; }
+
+.mods__footer
+{
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: space-between;
+	width: 100%;
+	padding: 20dp;
+	background-color: #00000059;
+	border-top: 1.1dp #FFFFFF19;
+	border-bottom-left-radius: 16dp;
+	border-bottom-right-radius: 16dp;
+}
+
+.mods__footer .button { margin-right: 20dp; }
+
+.switch
+{
+	display: block;
+	position: relative;
+	width: 162dp;
+	min-width: 162dp;
+	height: 72dp;
+	border: 2dp #B14C22;
+	border-radius: 36dp;
+	background-color: transparent;
+	opacity: 0.9;
+	cursor: pointer;
+	focus: auto;
+	tab-index: auto;
+	nav-up: auto;
+	nav-down: auto;
+	nav-left: auto;
+	nav-right: auto;
+}
+
+.switch:hover, .switch:focus { background-color: #CE78444C; }
+.switch.on { border-color: #22B14C; }
+.switch.on:hover, .switch.on:focus { background-color: #44CE784C; }
+.switch[disabled] { opacity: 0.5; cursor: default; }
+.switch__floater
+{
+	position: absolute;
+	left: 4dp;
+	top: 2dp;
+	width: 80dp;
+	height: 64dp;
+	border-radius: 32dp;
+	background-color: #B14C22;
+	transition: left 0.08s linear-in-out;
+}
+
+.switch.on .switch__floater { left: 74dp; background-color: #22B14C; }
+
+/* archipelago */
+.ap__status { margin: 12dp 20dp; font-size: 24dp; line-height: 32dp; color: #CCCCCC; }
+.ap__status.good { color: #45D043; }
+.ap__status.bad { color: #F86039; }
+.ap__buttons { display: flex; padding: 12dp 16dp; }
+.ap__buttons .button { margin-right: 16dp; }
+.ap__history { overflow: hidden auto; height: 100%; }
+.ap__line { padding: 6dp 16dp; font-size: 22dp; line-height: 28dp; }

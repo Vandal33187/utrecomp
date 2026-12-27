@@ -1,0 +1,174 @@
+<!-- The N64 controller of the Controls page. From Zelda 64: Recompiled 1.2.2 (assets/config_menu/controls.rml, GPL-3.0),
+     The names in double braces are replaced with what the button is bound to. -->
+<div class="input-config__visual-wrapper">
+    <div class="input-config__visual-aspect">
+        <div class="input-config__visual">
+            <!-- stick only -->
+            <div class="input-config__visual-stick-wrapper">
+                <div
+                    class="input-viz input-config__visual-stick"
+                    visual-input="X_AXIS_NEG X_AXIS_POS Y_AXIS_NEG Y_AXIS_POS"
+                >
+                    <div class="input-viz__stick-split input-viz__stick-split--vertical">
+                        <div class="input-viz input-viz__mappings" visual-input="Y_AXIS_POS">
+                            <img class="input-viz__dpad-arrow input-viz__dpad-arrow--up" src="?/overlay/icons/DPadArrow.png" />
+                            {{Y_AXIS_POS}}
+                        </div>
+                        <div class="input-viz__dpad-divider" />
+                        <div class="input-viz input-viz__mappings" visual-input="Y_AXIS_NEG">
+                            <img class="input-viz__dpad-arrow input-viz__dpad-arrow--down" src="?/overlay/icons/DPadArrow.png" />
+                            {{Y_AXIS_NEG}}
+                        </div>
+                    </div>
+                    <div class="input-viz__stick-split input-viz__stick-split--horizontal">
+                        <div class="input-viz input-viz__mappings" visual-input="X_AXIS_NEG">
+                            <img class="input-viz__dpad-arrow input-viz__dpad-arrow--left" src="?/overlay/icons/DPadArrow.png" />
+                            {{X_AXIS_NEG}}
+                        </div>
+                        <div class="input-viz__dpad-divider" />
+                        <div class="input-viz input-viz__mappings" visual-input="X_AXIS_POS">
+                            <img class="input-viz__dpad-arrow input-viz__dpad-arrow--right" src="?/overlay/icons/DPadArrow.png" />
+                            {{X_AXIS_POS}}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- top half -->
+            <div class="input-config__visual-half">
+                <div class="input-config__visual-quarter-left">
+                    <div
+                        class="input-viz input-viz__dpad"
+                        visual-input="DPAD_UP DPAD_DOWN DPAD_LEFT DPAD_RIGHT"
+                    >
+                        <img src="?/overlay/icons/DPad.png" />
+                        <div class="input-viz__dpad-split input-viz__dpad-split--vertical">
+                            <div class="input-viz input-viz__mappings" visual-input="DPAD_UP">
+                                <img class="input-viz__dpad-arrow input-viz__dpad-arrow--up" src="?/overlay/icons/DPadArrow.png" />
+                                {{DPAD_UP}}
+                            </div>
+                            <div class="input-viz__dpad-divider" />
+                            <div class="input-viz input-viz__mappings" visual-input="DPAD_DOWN">
+                                <img class="input-viz__dpad-arrow input-viz__dpad-arrow--down" src="?/overlay/icons/DPadArrow.png" />
+                                {{DPAD_DOWN}}
+                            </div>
+                        </div>
+                        <div class="input-viz__dpad-split input-viz__dpad-split--horizontal">
+                            <div class="input-viz input-viz__mappings" visual-input="DPAD_LEFT">
+                                <img class="input-viz__dpad-arrow input-viz__dpad-arrow--left" src="?/overlay/icons/DPadArrow.png" />
+                                {{DPAD_LEFT}}
+                            </div>
+                            <div class="input-viz__dpad-divider" />
+                            <div class="input-viz input-viz__mappings" visual-input="DPAD_RIGHT">
+                                <img class="input-viz__dpad-arrow input-viz__dpad-arrow--right" src="?/overlay/icons/DPadArrow.png" />
+                                {{DPAD_RIGHT}}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="input-config__visual-quarter-right">
+                    <div class="input-config__main-buttons">
+                        <div
+                            class="input-viz input-viz__button input-viz__button--sm input-viz__button--Start"
+                            visual-input="START"
+                        >
+                            <img src="?/overlay/icons/ButtonSmall.png" />
+                            <div class="input-viz__mappings">
+                                {{START}}
+                            </div>
+                        </div>
+                        <div
+                            class="input-viz input-viz__button input-viz__button--lg input-viz__button--B"
+                            visual-input="B"
+                        >
+                            <img src="?/overlay/icons/ButtonLarge.png" />
+                            <div class="input-viz__mappings">
+                                {{B}}
+                            </div>
+                        </div>
+                        <div
+                            class="input-viz input-viz__button input-viz__button--lg input-viz__button--A"
+                            visual-input="A"
+                        >
+                            <img src="?/overlay/icons/ButtonLarge.png" />
+                            <div class="input-viz__mappings">
+                                {{A}}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="input-config__c-buttons">
+                        <div class="input-config__c-buttons-lr">
+                            <div
+                                class="input-viz input-viz__button input-viz__button--md input-viz__button--C"
+                                visual-input="C_LEFT"
+                            >
+                                <img src="?/overlay/icons/ButtonMedium.png" />
+                                <div class="input-viz__mappings">
+                                    {{C_LEFT}}
+                                </div>
+                            </div>
+                            <div
+                                class="input-viz input-viz__button input-viz__button--md input-viz__button--C"
+                                visual-input="C_RIGHT"
+                            >
+                                <img src="?/overlay/icons/ButtonMedium.png" />
+                                <div class="input-viz__mappings">
+                                    {{C_RIGHT}}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="input-config__c-buttons-du">
+                            <div
+                                class="input-viz input-viz__button input-viz__button--md input-viz__button--C"
+                                visual-input="C_DOWN"
+                            >
+                                <img src="?/overlay/icons/ButtonMedium.png" />
+                                <div class="input-viz__mappings">
+                                    {{C_DOWN}}
+                                </div>
+                            </div>
+                            <div
+                                class="input-viz input-viz__button input-viz__button--sm input-viz__button--C"
+                                visual-input="C_UP"
+                            >
+                                <img src="?/overlay/icons/ButtonMedium.png" />
+                                <div class="input-viz__mappings">
+                                    {{C_UP}}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- bottom half -->
+            <div class="input-config__visual-half input-config__visual-half--bottom">
+                <div
+                    class="input-viz input-viz__Z"
+                    visual-input="Z"
+                >
+                    <img src="?/overlay/icons/Target.png" />
+                    <div class="input-viz__mappings">
+                        {{Z}}
+                    </div>
+                </div>
+                <div
+                    class="input-viz input-viz__R"
+                    visual-input="R"
+                >
+                    <img src="?/overlay/icons/Shield.png" />
+                    <div class="input-viz__mappings">
+                        {{R}}
+                    </div>
+                </div>
+                <div
+                    class="input-viz input-viz__L"
+                    visual-input="L"
+                >
+                    <img src="?/overlay/icons/Map.png" />
+                    <div class="input-viz__mappings">
+                        {{L}}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

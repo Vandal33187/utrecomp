@@ -216,7 +216,7 @@ namespace settings_view {
     void clear_binding(Row& row) {
         recomp::InputDevice device = recompui::config::binding_device();
         if (binding_is_menu_input(row)) {
-            tml::reset_single_input_binding(device, row.input);
+            recomp::reset_single_input_binding(device, row.input);
         } else {
             for (size_t i = 0; i < recomp::bindings_per_input; i++) {
                 recomp::set_input_binding(row.input, i, device, recomp::InputField{});

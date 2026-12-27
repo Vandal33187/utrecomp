@@ -1,54 +1,47 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
-#include <variant>
-#include <vector>
-#include <type_traits>
-#include <span>
 #include <string>
-#include <string_view>
 
-#include "ultramodern/input.hpp"
-
-#include "json/json.hpp"
+union SDL_Event;
 
 namespace recomp {
 // x-macros to build input enums and arrays.
-// First parameter is the enum name, second parameter is the bit field for the input (or 0 if there is no associated one), third is the readable name.
-// TODO refactor this to allow projects to rename these, or get rid of the readable name and leave that up to individual projects to map.
-#define DEFINE_N64_BUTTON_INPUTS()                  \
-    DEFINE_INPUT(A, 0x8000, "Action/Decide (A)")    \
-    DEFINE_INPUT(B, 0x4000, "Attack/Cancel (B)")    \
-    DEFINE_INPUT(Z, 0x2000, "Target (Z)")           \
-    DEFINE_INPUT(START, 0x1000, "Start (START)")    \
-    DEFINE_INPUT(L, 0x0020, "Toggle Mini-map (L)")  \
-    DEFINE_INPUT(R, 0x0010, "Shield (R)")           \
-    DEFINE_INPUT(C_UP, 0x0008, "Look (C-UP)")       \
-    DEFINE_INPUT(C_LEFT, 0x0002, "Item 1 (C-LEFT)") \
-    DEFINE_INPUT(C_DOWN, 0x0004, "Item 2 (C-DOWN)") \
-    DEFINE_INPUT(C_RIGHT, 0x0001, "Item 3 (C-RIGHT)")
+// First parameter is the enum name, second is the action in src/ut/settings.h, third is the readable name.
+#define DEFINE_N64_BUTTON_INPUTS()          \
+    DEFINE_INPUT(A, act_a, "Action (A)")    \
+    DEFINE_INPUT(B, act_b, "Attack (B)")    \
+    DEFINE_INPUT(Z, act_z, "Target (Z)")    \
+    DEFINE_INPUT(START, act_start, "Start") \
+    DEFINE_INPUT(L, act_l, "Map (L)")       \
+    DEFINE_INPUT(R, act_r, "Shield (R)")    \
+    DEFINE_INPUT(C_UP, act_cu, "C Up")      \
+    DEFINE_INPUT(C_LEFT, act_cl, "C Left")  \
+    DEFINE_INPUT(C_DOWN, act_cd, "C Down")  \
+    DEFINE_INPUT(C_RIGHT, act_cr, "C Right")
 
-#define DEFINE_N64_AXIS_INPUTS()        \
-    DEFINE_INPUT(Y_AXIS_POS, 0, "Up")   \
-    DEFINE_INPUT(Y_AXIS_NEG, 0, "Down") \
-    DEFINE_INPUT(X_AXIS_NEG, 0, "Left") \
-    DEFINE_INPUT(X_AXIS_POS, 0, "Right")
+#define DEFINE_DPAD_INPUTS()                    \
+    DEFINE_INPUT(DPAD_UP, act_du, "D-Pad Up")   \
+    DEFINE_INPUT(DPAD_DOWN, act_dd, "D-Pad Down") \
+    DEFINE_INPUT(DPAD_LEFT, act_dl, "D-Pad Left") \
+    DEFINE_INPUT(DPAD_RIGHT, act_dr, "D-Pad Right")
 
-#define DEFINE_CAMERA_INPUTS()                  \
-    DEFINE_INPUT(CAMERA_UP, 0, "Camera Up")     \
-    DEFINE_INPUT(CAMERA_DOWN, 0, "Camera Down") \
-    DEFINE_INPUT(CAMERA_LEFT, 0, "Camera Left") \
-    DEFINE_INPUT(CAMERA_RIGHT, 0, "Camera Right")
+#define DEFINE_N64_AXIS_INPUTS()                \
+    DEFINE_INPUT(Y_AXIS_POS, act_up, "Up")      \
+    DEFINE_INPUT(Y_AXIS_NEG, act_down, "Down")  \
+    DEFINE_INPUT(X_AXIS_NEG, act_left, "Left")  \
+    DEFINE_INPUT(X_AXIS_POS, act_right, "Right")
 
-#define DEFINE_RECOMP_UI_INPUTS()                 \
-    DEFINE_INPUT(TOGGLE_MENU, 0, "Toggle Menu")   \
-    DEFINE_INPUT(ACCEPT_MENU, 0, "Accept (Menu)") \
-    DEFINE_INPUT(APPLY_MENU, 0, "Apply (Menu)")
+#define DEFINE_RECOMP_UI_INPUTS()                      \
+    DEFINE_INPUT(TOGGLE_MENU, act_menu, "Toggle Menu") \
+    DEFINE_INPUT(ACCEPT_MENU, act_accept, "Accept (Menu)") \
+    DEFINE_INPUT(APPLY_MENU, act_reset, "Reset (Menu)")
 
 #define DEFINE_ALL_INPUTS()    \
     DEFINE_N64_BUTTON_INPUTS() \
+    DEFINE_DPAD_INPUTS()       \
     DEFINE_N64_AXIS_INPUTS()   \
-    DEFINE_CAMERA_INPUTS()     \
     DEFINE_RECOMP_UI_INPUTS()
 
 // Enum containing every recomp input.
@@ -56,11 +49,7 @@ namespace recomp {
     enum class GameInput {
         DEFINE_ALL_INPUTS()
 
-            COUNT,
-        N64_BUTTON_START = A,
-        N64_BUTTON_COUNT = C_RIGHT - N64_BUTTON_START + 1,
-        N64_AXIS_START = X_AXIS_NEG,
-        N64_AXIS_COUNT = Y_AXIS_POS - N64_AXIS_START + 1,
+            COUNT
     };
 #undef DEFINE_INPUT
 
@@ -71,111 +60,30 @@ namespace recomp {
         auto operator<=>(const InputField& rhs) const = default;
     };
 
-    void poll_inputs();
-    float get_input_analog(const InputField& field);
-    float get_input_analog(const std::span<const recomp::InputField> fields);
-    bool get_input_digital(const InputField& field);
-    bool get_input_digital(const std::span<const recomp::InputField> fields);
-    bool get_input_pressed(const std::span<const recomp::InputField> fields);
-    void clear_input_pressed();
-    void get_camera_input(float* x, float* y);
-
     enum class InputDevice { Controller, Keyboard, COUNT };
 
+    // Bindings are read and changed here, src/ut/ui_bindings.cpp keeps them in the port's settings
     void start_scanning_input(InputDevice device);
     void stop_scanning_input();
+    bool scanning_input();
+    // while scanning: takes what was pressed, returns whether the event was used
+    bool scan_event(const SDL_Event& event);
     void finish_scanning_input(InputField scanned_field);
     void cancel_scanning_input();
-    InputField get_scanned_input();
     int get_scanned_input_index();
-
-    struct DefaultN64Mappings {
-        std::vector<InputField> a;
-        std::vector<InputField> b;
-        std::vector<InputField> l;
-        std::vector<InputField> r;
-        std::vector<InputField> z;
-        std::vector<InputField> start;
-
-        std::vector<InputField> c_left;
-        std::vector<InputField> c_right;
-        std::vector<InputField> c_up;
-        std::vector<InputField> c_down;
-
-        std::vector<InputField> analog_left;
-        std::vector<InputField> analog_right;
-        std::vector<InputField> analog_up;
-        std::vector<InputField> analog_down;
-
-        std::vector<InputField> camera_up;
-        std::vector<InputField> camera_down;
-        std::vector<InputField> camera_left;
-        std::vector<InputField> camera_right;
-
-        std::vector<InputField> toggle_menu;
-        std::vector<InputField> accept_menu;
-        std::vector<InputField> apply_menu;
-    };
-
-    inline const std::vector<InputField>& get_default_mapping_for_input(const DefaultN64Mappings& defaults,
-                                                                        const GameInput input) {
-        static const std::vector<InputField> empty_input_field{};
-        switch (input) {
-            case GameInput::A: return defaults.a;
-            case GameInput::B: return defaults.b;
-            case GameInput::L: return defaults.l;
-            case GameInput::R: return defaults.r;
-            case GameInput::Z: return defaults.z;
-            case GameInput::START: return defaults.start;
-            case GameInput::C_LEFT: return defaults.c_left;
-            case GameInput::C_RIGHT: return defaults.c_right;
-            case GameInput::C_UP: return defaults.c_up;
-            case GameInput::C_DOWN: return defaults.c_down;
-            case GameInput::X_AXIS_NEG: return defaults.analog_left;
-            case GameInput::X_AXIS_POS: return defaults.analog_right;
-            case GameInput::Y_AXIS_POS: return defaults.analog_up;
-            case GameInput::Y_AXIS_NEG: return defaults.analog_down;
-            case GameInput::CAMERA_UP: return defaults.camera_up;
-            case GameInput::CAMERA_DOWN: return defaults.camera_down;
-            case GameInput::CAMERA_LEFT: return defaults.camera_left;
-            case GameInput::CAMERA_RIGHT: return defaults.camera_right;
-            case GameInput::TOGGLE_MENU: return defaults.toggle_menu;
-            case GameInput::ACCEPT_MENU: return defaults.accept_menu;
-            case GameInput::APPLY_MENU: return defaults.apply_menu;
-            default: return empty_input_field;
-        }
-    }
-
-    extern const DefaultN64Mappings default_n64_keyboard_mappings;
-    extern const DefaultN64Mappings default_n64_controller_mappings;
 
     constexpr size_t bindings_per_input = 2;
 
     size_t get_num_inputs();
     const std::string& get_input_name(GameInput input);
     const std::string& get_input_enum_name(GameInput input);
-    InputField& get_input_binding(GameInput input, size_t binding_index, InputDevice device);
-    InputDevice get_last_input_device();
+    GameInput get_input_from_enum_name(const std::string& name);
+    InputField get_input_binding(GameInput input, size_t binding_index, InputDevice device);
     void set_input_binding(GameInput input, size_t binding_index, InputDevice device, InputField value);
+    void reset_input_bindings(InputDevice device);
+    void reset_single_input_binding(InputDevice device, GameInput input);
 
-    bool get_n64_input(int controller_num, uint16_t* buttons_out, float* x_out, float* y_out);
-    void handle_events();
-
-    ultramodern::input::connected_device_info_t get_connected_device_info(int controller_num);
-
-    // 0 to 100
-    int get_joystick_deadzone();
-    void set_joystick_deadzone(int strength);
-    void apply_joystick_deadzone(float x_in, float y_in, float* x_out, float* y_out);
-
-    enum class BackgroundInputMode { On, Off, OptionCount };
-
-    NLOHMANN_JSON_SERIALIZE_ENUM(recomp::BackgroundInputMode, { { recomp::BackgroundInputMode::On, "On" },
-                                                                { recomp::BackgroundInputMode::Off, "Off" } });
-
-    BackgroundInputMode get_background_input_mode();
-    void set_background_input_mode(BackgroundInputMode mode);
-
-    bool game_input_disabled();
-    bool all_input_disabled();
+    // what the player used last, for the prompts
+    InputDevice get_last_input_device();
+    void note_input_device(const SDL_Event& event);
 } // namespace recomp

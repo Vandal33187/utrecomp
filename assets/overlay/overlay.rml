@@ -1,0 +1,37 @@
+<rml>
+	<head>
+		<title>Menu</title>
+		<link type="text/rcss" href="rml.rcss"/>
+		<link type="text/rcss" href="recomp.rcss"/>
+		<link type="text/rcss" href="pages.rcss"/>
+	</head>
+	<body>
+		<div id="window" class="rmlui-window" style="display: flex; flex-flow: column; background-color: transparent;">
+			<div class="centered-page" id="backdrop">
+				<div class="centered-page__modal">
+					<tabset class="tabs" id="tabs">
+						<tab class="tab" id="tab_0"><div>General</div><div class="tab__indicator"></div></tab>
+						<panel class="config" id="page_0"></panel>
+						<tab class="tab" id="tab_1"><div>Controls</div><div class="tab__indicator"></div></tab>
+						<panel class="config" id="page_1"></panel>
+						<tab class="tab" id="tab_2"><div>Graphics</div><div class="tab__indicator"></div></tab>
+						<panel class="config" id="page_2"></panel>
+						<tab class="tab" id="tab_3"><div>Sound</div><div class="tab__indicator"></div></tab>
+						<panel class="config" id="page_3"></panel>
+						<tab class="tab" id="tab_4"><div>Mods</div><div class="tab__indicator"></div></tab>
+						<panel class="config" id="page_4"></panel>
+						<tab class="tab" id="tab_5"><div>Archipelago</div><div class="tab__indicator"></div></tab>
+						<panel class="config" id="page_5"></panel>
+						<tab class="tab" id="tab_6"><div>Debug</div><div class="tab__indicator"></div></tab>
+						<panel class="config" id="page_6"></panel>
+					</tabset>
+					<div class="config__icon-buttons">
+						<button class="icon-button" act="quit"><img src="?/overlay/icons/Quit.png"/></button>
+						<button class="icon-button" act="close"><img src="?/overlay/icons/X.png"/></button>
+					</div>
+				</div>
+				<div class="centered-page__controls" id="hints"></div>
+			</div>
+		</div>
+	</body>
+</rml>

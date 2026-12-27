@@ -39,7 +39,7 @@ diff --git a/src/apple/rt64_apple.mm b/src/apple/rt64_apple.mm
 index 9ef49c6..4f97ded 100644
 --- a/src/apple/rt64_apple.mm
 +++ b/src/apple/rt64_apple.mm
-@@ -18,8 +18,10 @@
+@@ -18,8 +18,10 @@ CocoaWindow::CocoaWindow(void* window)
          NSRect contentFrame = [[nsWindow contentView] frame];
          cachedAttributes.x = contentFrame.origin.x;
          cachedAttributes.y = contentFrame.origin.y;
@@ -52,7 +52,7 @@ index 9ef49c6..4f97ded 100644
  
          NSScreen *screen = [nsWindow screen];
          if (@available(macOS 12.0, *)) {
-@@ -41,8 +43,10 @@
+@@ -41,8 +43,10 @@ void CocoaWindow::updateWindowAttributesInternal(bool forceSync) {
          std::lock_guard<std::mutex> lock(attributesMutex);
          cachedAttributes.x = contentFrame.origin.x;
          cachedAttributes.y = contentFrame.origin.y;
@@ -65,7 +65,7 @@ index 9ef49c6..4f97ded 100644
      };
      
      if (forceSync) {
-@@ -77,8 +81,9 @@
+@@ -77,8 +81,9 @@ void CocoaWindow::getWindowAttributes(CocoaWindowAttributes* attributes) const {
              std::lock_guard<std::mutex> lock(attributesMutex);
              const_cast<CocoaWindow*>(this)->cachedAttributes.x = contentFrame.origin.x;
              const_cast<CocoaWindow*>(this)->cachedAttributes.y = contentFrame.origin.y;
@@ -77,7 +77,7 @@ index 9ef49c6..4f97ded 100644
  
              *attributes = cachedAttributes;
          }
-@@ -113,6 +118,11 @@
+@@ -113,6 +118,11 @@ int CocoaWindow::getRefreshRate() const {
      }
  }
  
@@ -148,6 +148,77 @@ index 07ef521..f9aa793 100755
  #   endif
      }
  
+diff --git a/src/hle/rt64_rsp.cpp b/src/hle/rt64_rsp.cpp
+index ea0c1ac..db4e267 100644
+--- a/src/hle/rt64_rsp.cpp
++++ b/src/hle/rt64_rsp.cpp
+@@ -411,7 +411,15 @@ namespace RT64 {
+             drawData.viewTransforms.emplace_back(viewMatrixStack[projectionMatrixStackSize - 1]);
+             drawData.projTransforms.emplace_back(projMatrixStack[projectionMatrixStackSize - 1]);
+             drawData.viewProjTransforms.emplace_back(viewProjMatrixStack[projectionMatrixStackSize - 1]);
+-            drawData.viewProjTransformGroups.emplace_back(extended.curViewProjMatrixIdGroupIndex);
++            uint32_t groupIndex = extended.curViewProjMatrixIdGroupIndex;
++            if (hostTransformId(physicalAddress) & HostTransformSnapBit) {
++                // The camera cut to somewhere else.
++                groupIndex = uint32_t(drawData.transformGroups.size());
++                drawData.transformGroups.emplace_back();
++                drawData.transformGroups.back().matrixId = G_EX_ID_IGNORE;
++            }
++
++            drawData.viewProjTransformGroups.emplace_back(groupIndex);
+             drawData.rspViewports.emplace_back(viewportStack[viewportStackSize - 1]);
+             drawData.viewportOrigins.emplace_back(extended.viewportOrigin);
+             projectionMatrixChanged = false;
+@@ -464,7 +472,14 @@ namespace RT64 {
+         if (addWorldTransform) {
+             uint32_t physicalAddress = modelMatrixPhysicalAddressStack[modelMatrixStackSize - 1];
+             workload.physicalAddressTransformMap.emplace(physicalAddress, uint32_t(worldTransformGroups.size()));
+-            worldTransformGroups.emplace_back(extended.curModelMatrixIdGroupIndex);
++            uint32_t groupIndex = extended.curModelMatrixIdGroupIndex;
++            const uint32_t hostId = hostTransformId(physicalAddress);
++            if (hostId != 0) {
++                groupIndex = uint32_t(workload.drawData.transformGroups.size());
++                workload.drawData.transformGroups.emplace_back(hostTransformGroup(hostId));
++            }
++
++            worldTransformGroups.emplace_back(groupIndex);
+             worldTransformSegmentedAddresses.emplace_back(modelMatrixSegmentedAddressStack[modelMatrixStackSize - 1]);
+             worldTransformPhysicalAddresses.emplace_back(physicalAddress);
+             worldTransformVertexIndices.emplace_back(workload.drawData.vertexCount());
+diff --git a/src/hle/rt64_transform_group.h b/src/hle/rt64_transform_group.h
+index 5e5774b..d14a4a7 100644
+--- a/src/hle/rt64_transform_group.h
++++ b/src/hle/rt64_transform_group.h
+@@ -22,4 +22,27 @@ namespace RT64 {
+         uint8_t ordering = G_EX_ORDER_AUTO;
+         uint8_t editable = G_EX_EDIT_NONE;
+     };
+-};
+\ No newline at end of file
++
++    // Ids the host gives to matrices by their physical address, one entry per eight bytes of RDRAM. Zero for none. The
++    // matrix isn't interpolated from the previous frame when the snap bit is set.
++    inline const uint32_t *hostTransformIds = nullptr;
++    constexpr uint32_t HostTransformSnapBit = 0x80000000U;
++
++    inline uint32_t hostTransformId(uint32_t physicalAddress) {
++        return ((hostTransformIds != nullptr) && (physicalAddress < 0x800000U)) ? hostTransformIds[physicalAddress >> 3] : 0;
++    }
++
++    inline TransformGroup hostTransformGroup(uint32_t hostId) {
++        const uint8_t component = (hostId & HostTransformSnapBit) ? G_EX_COMPONENT_SKIP : G_EX_COMPONENT_INTERPOLATE;
++        TransformGroup group;
++        group.matrixId = hostId & ~HostTransformSnapBit;
++        group.positionInterpolation = component;
++        group.rotationInterpolation = component;
++        group.scaleInterpolation = component;
++        group.skewInterpolation = component;
++        group.perspectiveInterpolation = component;
++        group.tileInterpolation = G_EX_COMPONENT_INTERPOLATE;
++        group.ordering = G_EX_ORDER_LINEAR;
++        return group;
++    }
++};
 diff --git a/src/metal/rt64_metal.cpp b/src/metal/rt64_metal.cpp
 index 0d88e46..54679d6 100644
 --- a/src/metal/rt64_metal.cpp

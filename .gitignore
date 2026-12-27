@@ -35,3 +35,4 @@ rt64.log
 __pycache__/
 
 .DS_Store
+mods/example/build/

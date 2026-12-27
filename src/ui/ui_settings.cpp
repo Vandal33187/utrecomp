@@ -104,11 +104,11 @@ std::string recompui::settings_glyph(SettingsAction action, bool pause_menu) {
                                keyboard_key(SDL_SCANCODE_RETURN));
     } else if (action == SettingsAction::Back) {
         wanted = MenuKey::Back;
-        fields = prompt_fields({ GameInput::B, GameInput::C_RIGHT }, pad_button(SDL_CONTROLLER_BUTTON_B),
-                               keyboard_key(SDL_SCANCODE_ESCAPE));
+        // Escape closes too, and is the one people look for
+        fields = { on_pad() ? pad_button(SDL_CONTROLLER_BUTTON_B) : keyboard_key(SDL_SCANCODE_ESCAPE) };
     } else {
         wanted = MenuKey::Reset;
-        fields = prompt_fields({ GameInput::C_DOWN, GameInput::APPLY_MENU }, pad_button(SDL_CONTROLLER_BUTTON_Y),
+        fields = prompt_fields({ GameInput::APPLY_MENU }, pad_button(SDL_CONTROLLER_BUTTON_Y),
                                keyboard_key(SDL_SCANCODE_F));
     }
     std::string glyph = first_glyph(fields, wanted, pause_menu);
@@ -125,11 +125,8 @@ std::string recompui::category_glyphs(bool pause_menu) {
         prev = pause_menu ? std::vector{ bumper, trigger } : std::vector{ trigger, bumper };
         next = { pad_trigger(SDL_CONTROLLER_AXIS_TRIGGERRIGHT), pad_button(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) };
     } else {
-        for (size_t i = 0; i < recomp::bindings_per_input; i++) {
-            prev.push_back(
-                recomp::get_input_binding(pause_menu ? GameInput::L : GameInput::Z, i, recomp::InputDevice::Keyboard));
-            next.push_back(recomp::get_input_binding(GameInput::R, i, recomp::InputDevice::Keyboard));
-        }
+        prev = { keyboard_key(SDL_SCANCODE_Q) };
+        next = { keyboard_key(SDL_SCANCODE_E) };
     }
     std::string left = first_glyph(prev, MenuKey::PrevTab, pause_menu);
     std::string right = first_glyph(next, MenuKey::NextTab, pause_menu);
@@ -279,9 +276,6 @@ void recompui::update_settings_overlay() {
         ov.open = std::max(0.0f, ov.open - dt / menu_motion::close_time);
         if (ov.open <= 0.0f) {
             hide_layer(overlay_layer);
-            if (!ultramodern::is_game_started() && !is_layer_shown(launcher_layer())) {
-                show_layer(launcher_layer());
-            }
             return;
         }
     } else {

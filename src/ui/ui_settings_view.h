@@ -12,11 +12,7 @@
 #include "recomp_ui.h"
 #include "recomp_input.h"
 #include "recomp_settings.h"
-#include "tml_config.h"
-#include "tml_sound.h"
 #include "tml_support.h"
-#include "ultramodern/config.hpp"
-#include "ultramodern/ultramodern.hpp"
 #include "RmlUi/Core.h"
 #include "ui_config.h"
 #include "ui_assets.h"
@@ -25,6 +21,7 @@
 #include "ui_pause_art.h"
 #include "ui_easing.h"
 #include "ui_rml.h"
+#include "../ut/options.h"
 
 // Settings screen internals shared by its files: rows, page building, key handling, per-frame drawing and the mouse.
 // ui_settings.cpp has the public side and the overlay.
@@ -36,7 +33,6 @@ namespace settings_view {
     using recompui::rml_text;
 
     using clock = std::chrono::steady_clock;
-    namespace gfx = ultramodern::renderer;
 
     constexpr float row_dp = 44.0f;
     constexpr float tabs_dp = 56.0f;
@@ -186,8 +182,9 @@ namespace settings_view {
     Row slider(const char* label, int min, int max, int step, const char* unit, std::function<int()> get,
                std::function<void(int)> set);
     Row header(const char* label);
-    Row toggle(const char* label, std::function<bool()> get, std::function<void(bool)> set);
+    Row option_row(const ut::Option& option);
     void add_game_rows(Category& cat);
+    void add_graphics_rows(Category& cat);
     bool binding_device_is_controller();
     void add_control_rows(Category& cat);
     void add_sound_rows(Category& cat);

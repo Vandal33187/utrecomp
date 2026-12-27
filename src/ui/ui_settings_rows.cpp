@@ -36,41 +36,31 @@ namespace settings_view {
         return row;
     }
 
-    // on and off, the choices most options use
-    Row toggle(const char* label, std::function<bool()> get, std::function<void(bool)> set) {
-        return choice(label, { "On", "Off" }, [get]() { return get() ? 0 : 1; }, [set](int i) { set(i == 0); });
-    }
-
-    gfx::GraphicsConfig& graphics() {
-        return recompui::config::staged_graphics();
+    // from the list both menus share
+    Row option_row(const ut::Option& option) {
+        Row row = option.kind == ut::Option::Slider
+                      ? slider(option.label.c_str(), option.min, option.max, option.step, option.unit.c_str(), option.get, option.set)
+                      : choice(option.label.c_str(), option.choices, option.get, option.set);
+        row.visible = option.visible;
+        return row;
     }
 
     void add_game_rows(Category& cat) {
         cat.name = "Game";
-        cat.rows.push_back(choice(
-            "Z-Targeting", { "Switch", "Hold" }, []() { return index_of(tml::get_targeting_mode()); },
-            [](int i) { tml::set_targeting_mode(static_cast<tml::TargetingMode>(i)); }));
-        cat.rows.push_back(toggle(
-            "Autosaving", []() { return tml::get_autosave_mode() == tml::AutosaveMode::On; },
-            [](bool on) { tml::set_autosave_mode(on ? tml::AutosaveMode::On : tml::AutosaveMode::Off); }));
-        cat.rows.push_back(choice(
-            "Camera Inversion", { "None", "Invert X", "Invert Y", "Invert Both" },
-            []() { return index_of(tml::get_analog_camera_invert_mode()); },
-            [](int i) { tml::set_analog_camera_invert_mode(static_cast<tml::CameraInvertMode>(i)); }));
-        // window changes apply at once
-        cat.rows.push_back(choice(
-            "Window Mode", { "Windowed", "Fullscreen" }, []() { return index_of(graphics().wm_option); },
-            [](int i) {
-                graphics().wm_option = static_cast<gfx::WindowMode>(i);
-                if (recompui::config::graphics_changed()) {
-                    recompui::config::apply_graphics();
-                }
-            }));
-        cat.reset = []() {
-            tml::reset_game_options();
-            graphics() = tml::default_graphics_config();
-            recompui::config::apply_graphics();
-        };
+        for (const ut::Option& option : ut::general_options()) {
+            if (!option.controls) {
+                cat.rows.push_back(option_row(option));
+            }
+        }
+        cat.reset = []() { ut::reset_general(false); };
+    }
+
+    void add_graphics_rows(Category& cat) {
+        cat.name = "Graphics";
+        for (const ut::Option& option : ut::graphics_options()) {
+            cat.rows.push_back(option_row(option));
+        }
+        cat.reset = ut::reset_graphics;
     }
 
     bool binding_device_is_controller() {
@@ -86,15 +76,11 @@ namespace settings_view {
                     i == 0 ? recomp::InputDevice::Controller : recomp::InputDevice::Keyboard;
             });
         device.pills = true;
-        cat.rows.push_back(slider(
-            "Joystick Deadzone", 0, 100, 1, "%", []() { return recomp::get_joystick_deadzone(); },
-            [](int v) { recomp::set_joystick_deadzone(v); }));
-        cat.rows.push_back(toggle(
-            "Background Input", []() { return recomp::get_background_input_mode() == recomp::BackgroundInputMode::On; },
-            [](bool on) {
-                recomp::set_background_input_mode(on ? recomp::BackgroundInputMode::On
-                                                     : recomp::BackgroundInputMode::Off);
-            }));
+        for (const ut::Option& option : ut::general_options()) {
+            if (option.controls) {
+                cat.rows.push_back(option_row(option));
+            }
+        }
         cat.rows.push_back(std::move(device));
 
         struct Group {
@@ -107,7 +93,7 @@ namespace settings_view {
             { "Movement", { I::Y_AXIS_POS, I::Y_AXIS_NEG, I::X_AXIS_NEG, I::X_AXIS_POS }, false },
             { "Actions", { I::A, I::B, I::Z, I::R, I::L, I::START }, false },
             { "C Buttons", { I::C_LEFT, I::C_DOWN, I::C_RIGHT, I::C_UP }, false },
-            { "Camera", { I::CAMERA_UP, I::CAMERA_DOWN, I::CAMERA_LEFT, I::CAMERA_RIGHT }, false },
+            { "D-Pad", { I::DPAD_UP, I::DPAD_DOWN, I::DPAD_LEFT, I::DPAD_RIGHT }, false },
             { "Menus", { I::TOGGLE_MENU, I::ACCEPT_MENU, I::APPLY_MENU }, true },
         };
         for (const Group& group : groups) {
@@ -128,27 +114,17 @@ namespace settings_view {
             }
         }
         cat.reset = []() {
-            tml::reset_input_options();
-            if (binding_device_is_controller()) {
-                tml::reset_cont_input_bindings();
-            } else {
-                tml::reset_kb_input_bindings();
-            }
+            ut::reset_general(true);
+            recomp::reset_input_bindings(recompui::config::binding_device());
         };
     }
 
     void add_sound_rows(Category& cat) {
         cat.name = "Sound";
-        cat.rows.push_back(slider(
-            "Main Volume", 0, 100, 1, "%", []() { return tml::get_main_volume(); },
-            [](int v) { tml::set_main_volume(v); }));
-        cat.rows.push_back(slider(
-            "Music Volume", 0, 100, 1, "%", []() { return tml::get_bgm_volume(); },
-            [](int v) { tml::set_bgm_volume(v); }));
-        cat.rows.push_back(toggle(
-            "Low Health Beeps", []() { return tml::get_low_health_beeps_enabled(); },
-            [](bool on) { tml::set_low_health_beeps_enabled(on); }));
-        cat.reset = []() { tml::reset_sound_settings(); };
+        for (const ut::Option& option : ut::sound_options()) {
+            cat.rows.push_back(option_row(option));
+        }
+        cat.reset = ut::reset_sound;
     }
 
     bool row_visible(const Row& row) {

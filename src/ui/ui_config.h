@@ -2,21 +2,17 @@
 
 #include <optional>
 
-#include "ultramodern/config.hpp"
 #include "recomp_input.h"
 
-// What the settings screen edits, separate from the screen itself. Graphics options change here and the screen
-// applies them immediately.
+// What the settings screen edits, separate from the screen itself: the controls. The options are in
+// src/ut/options.h.
 namespace recompui::config {
-    ultramodern::renderer::GraphicsConfig& staged_graphics();
-    bool graphics_changed();
-    void apply_graphics();
-    void discard_graphics();
-
     // device whose bindings are shown, and the binding being recorded
     recomp::InputDevice& binding_device();
-    void begin_binding(recomp::GameInput input, int slot);
+    // shared: another control may have it too, which the overlay allows and the launcher's settings don't
+    void begin_binding(recomp::GameInput input, int slot, bool shared = false);
     bool binding_active();
+    int binding_slot();
 
     // a control pressed while binding that's already in use, so it wasn't bound
     struct BindingRefusal {

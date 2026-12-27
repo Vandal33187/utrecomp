@@ -28,13 +28,12 @@ namespace {
 
     // Same, with accept ahead of Start, and reset ahead of Start too so a button put on both resets here instead of
     // leaving. B stays ahead of reset, so a button on both always leaves. With no pages, Z goes back a category like L,
-    // the trigger opposite R.
+    // the trigger opposite R. The C buttons aren't here: they're on the right stick and the face buttons, which do the usual
+    // menu things instead.
     constexpr Mapping plain_mappings[] = {
         { MenuControl::Accept, MenuKey::Accept }, { MenuControl::B, MenuKey::Back },
         { MenuControl::Apply, MenuKey::Reset },   { MenuControl::Start, MenuKey::Start },
-        { MenuControl::Toggle, MenuKey::Start },  { MenuControl::CLeft, MenuKey::CLeft },
-        { MenuControl::CDown, MenuKey::CDown },   { MenuControl::CRight, MenuKey::CRight },
-        { MenuControl::CUp, MenuKey::CUp },       { MenuControl::A, MenuKey::Accept },
+        { MenuControl::Toggle, MenuKey::Start },  { MenuControl::A, MenuKey::Accept },
         { MenuControl::Z, MenuKey::PrevTab },     { MenuControl::L, MenuKey::PrevTab },
         { MenuControl::R, MenuKey::NextTab },
     };
@@ -64,8 +63,8 @@ namespace {
         bool left = false;
         bool right = false;
         if (type == MenuBindingType::Keyboard) {
-            left = id == SDL_SCANCODE_TAB && shift;
-            right = id == SDL_SCANCODE_TAB && !shift;
+            left = id == SDL_SCANCODE_Q || (id == SDL_SCANCODE_TAB && shift);
+            right = id == SDL_SCANCODE_E || (id == SDL_SCANCODE_TAB && !shift);
         } else if (type == MenuBindingType::ControllerDigital) {
             left = id == SDL_CONTROLLER_BUTTON_LEFTSHOULDER;
             right = id == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER;
@@ -194,17 +193,6 @@ namespace {
         return std::nullopt;
     }
 
-    // what a plain menu does with the C buttons
-    MenuKey plain_key(MenuKey key) {
-        if (key == MenuKey::CRight) {
-            return MenuKey::Back;
-        }
-        if (key == MenuKey::CDown) {
-            return MenuKey::Reset;
-        }
-        return key;
-    }
-
     // a trigger or the right stick, in one direction. Unbound triggers page like the bumpers.
     std::optional<MenuKey> axis_key(MenuStyle style, int32_t id) {
         if (std::optional<MenuKey> mapped =
@@ -278,9 +266,6 @@ std::optional<recompui::MenuPress> recompui::menu_press(const SDL_Event& event, 
         case SDL_CONTROLLERAXISMOTION: result = axis_press(event.caxis, style); break;
         default: break;
     }
-    if (result && !pause_style(style)) {
-        result->key = plain_key(result->key);
-    }
     return result;
 }
 
@@ -307,9 +292,6 @@ std::optional<recompui::MenuKey> recompui::menu_key_of(MenuBindingType type, int
             key = axis_key(style, id);
         }
     }
-    if (key && !pause_style(style)) {
-        key = plain_key(*key);
-    }
     return key;
 }
 
@@ -319,9 +301,6 @@ std::optional<recompui::MenuKey> recompui::dpad_binding(const SDL_Event& event, 
     }
     std::optional<MenuKey> key =
         bound_key(style, MenuDevice::Controller, MenuBindingType::ControllerDigital, event.cbutton.button);
-    if (key && !pause_style(style)) {
-        key = plain_key(*key);
-    }
     return key;
 }
 

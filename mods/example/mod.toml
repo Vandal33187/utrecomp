@@ -1,0 +1,30 @@
+# The example mod, see BUILDING_UT.md. build.sh makes a .nrm file out of it.
+
+[manifest]
+id = "example_rupees"
+version = "1.0.0"
+display_name = "Example: endless rupees"
+description = "Keeps your rupees at the number chosen below. An example for making mods, its source is in mods/example."
+short_description = "Keeps your rupees at a number you choose."
+authors = ["Ultimate Trial Recompiled"]
+game_id = "ultimate_trial"
+minimum_recomp_version = "0.1.0"
+
+[[manifest.config_options]]
+id = "rupees"
+name = "Rupees"
+description = "How many to have."
+type = "Number"
+min = 0
+max = 99
+step = 1
+precision = 0
+percent = false
+default = 77
+
+[inputs]
+elf_path = "build/mod.elf"
+mod_filename = "example_rupees"
+# the game's functions, tools/prepare_ut.py makes this file
+func_reference_syms_file = "../../build/gen/ut.syms.toml"
+data_reference_syms_files = []

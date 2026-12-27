@@ -3,7 +3,6 @@
 
 #include "RmlUi/Core.h"
 #include "RmlUi_Platform_SDL.h"
-#include "ultramodern/ultramodern.hpp"
 
 #include "recomp_input.h"
 #include "recomp_settings.h"
@@ -59,14 +58,16 @@ recompui::InputFrame recompui::process_ui_events(const InputTarget& target) {
     bool cont_interacted = false;
     bool kb_interacted = false;
 
-    bool config_was_open = recompui::settings_open();
-
     while (recompui::try_deque_event(cur_event)) {
         bool context_capturing_input = recompui::is_capturing_input();
         bool context_capturing_mouse = recompui::is_capturing_mouse();
         bool used = false;
 
-        if (!recomp::all_input_disabled()) {
+        recomp::note_input_device(cur_event);
+        // a control being bound takes everything
+        if (recomp::scan_event(cur_event)) {
+            recompui::observe_menu_input(cur_event);
+        } else {
             // The press that closes a menu isn't also one for whatever is behind it
             for (const recompui::Component& component : recompui::components()) {
                 if (component.event != nullptr && component.event(cur_event)) {
@@ -133,39 +134,9 @@ recompui::InputFrame recompui::process_ui_events(const InputTarget& target) {
                     RmlSDL::InputEventHandler(target.context, scaled_event);
                 }
             } else {
-                if (context_capturing_input) {
+                if (context_capturing_input && !used) {
                     RmlSDL::InputEventHandler(target.context, cur_event);
                 }
-            }
-        }
-
-        // Once the game has started, Escape leaves fullscreen or asks to quit, and the controller menu button opens settings.
-        // The pause menu has its own settings page.
-        if (!used && !config_was_open && ultramodern::is_game_started() && !recompui::frontend_shown()) {
-            switch (cur_event.type) {
-                case SDL_EventType::SDL_KEYDOWN:
-                    if (cur_event.key.keysym.scancode == SDL_Scancode::SDL_SCANCODE_ESCAPE && !cur_event.key.repeat &&
-                        !context_capturing_input) {
-                        recompui::escape_pressed();
-                    }
-                    break;
-                case SDL_EventType::SDL_CONTROLLERBUTTONDOWN: {
-                    auto menuToggleBinding0 =
-                        recomp::get_input_binding(recomp::GameInput::TOGGLE_MENU, 0, recomp::InputDevice::Controller);
-                    auto menuToggleBinding1 =
-                        recomp::get_input_binding(recomp::GameInput::TOGGLE_MENU, 1, recomp::InputDevice::Controller);
-                    // note - magic number: 0 is InputType::None
-                    if ((menuToggleBinding0.input_type != 0 &&
-                         cur_event.cbutton.button == menuToggleBinding0.input_id) ||
-                        (menuToggleBinding1.input_type != 0 &&
-                         cur_event.cbutton.button == menuToggleBinding1.input_id)) {
-                        if (!recompui::credits_playing()) {
-                            recompui::open_settings();
-                        }
-                    }
-                    break;
-                }
-                default: break;
             }
         }
     } // end dequeue event loop

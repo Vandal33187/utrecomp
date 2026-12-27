@@ -132,6 +132,7 @@ namespace settings_view {
 
         add_game_rows(view.cats.emplace_back());
         add_control_rows(view.cats.emplace_back());
+        add_graphics_rows(view.cats.emplace_back());
         add_sound_rows(view.cats.emplace_back());
 
         make(doc, view.root, "sv-panel", abs_style(0, 0, width - 6.0f, height - 6.0f));

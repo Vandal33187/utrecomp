@@ -1,5 +1,113 @@
+diff --git a/src/analysis.cpp b/src/analysis.cpp
+index 9eaaa30..809fe30 100644
+--- a/src/analysis.cpp
++++ b/src/analysis.cpp
+@@ -179,6 +179,12 @@ bool analyze_instruction(const rabbitizer::InstructionCpu& instr, const N64Recom
+                 stack_states.resize(stack_offset + 1);
+             }
+             temp = stack_states[stack_offset];
++            // An early return restores the caller's saved registers. The code after it still has this function's values,
++            // which can be the address of a jump table.
++            if (((rt >= (int)RegId::GPR_O32_s0 && rt <= (int)RegId::GPR_O32_s7) || rt == (int)RegId::GPR_O32_fp) &&
++                !temp.valid_lui && !temp.valid_loaded) {
++                break;
++            }
+         }
+         // If the base register has a valid lui state and a valid addend before this, then this may be a load from a jump table
+         else if (reg_states[base].valid_lui && reg_states[base].valid_addend) {
+@@ -281,6 +287,25 @@ bool N64Recomp::analyze_function(const N64Recomp::Context& context, const N64Rec
+         }
+     }
+ 
++    // A loop can have a jump table's address set up in a saved register at its end, after the jump in the code. Go through
++    // again with what the saved registers were left with and see if that finds more.
++    {
++        RegState loop_states[32] {};
++        for (int reg = (int)RegId::GPR_O32_s0; reg <= (int)RegId::GPR_O32_s7; reg++) {
++            loop_states[reg] = reg_states[reg];
++        }
++        std::vector<RegState> loop_stack{};
++        FunctionStats loop_stats{};
++        for (const auto& instr : instructions) {
++            if (!analyze_instruction(instr, func, loop_stats, loop_states, loop_stack, got_ram_addr.has_value())) {
++                return false;
++            }
++        }
++        if (loop_stats.jump_tables.size() > stats.jump_tables.size()) {
++            stats = std::move(loop_stats);
++        }
++    }
++
+     // Calculate absolute addresses for position-independent jump tables
+     if (got_ram_addr.has_value()) {
+         uint32_t got_rom_addr = got_ram_addr.value() + func.rom - func.vram;
+@@ -310,8 +335,12 @@ bool N64Recomp::analyze_function(const N64Recomp::Context& context, const N64Rec
+         uint32_t entry_count = 0;
+         uint32_t vram = cur_jtbl.vram;
+ 
+-        if (i < stats.jump_tables.size() - 1) {
+-            end_address = stats.jump_tables[i + 1].vram;
++        // The same table can be used by more than one jump
++        for (size_t j = i + 1; j < stats.jump_tables.size(); j++) {
++            if (stats.jump_tables[j].vram != vram) {
++                end_address = stats.jump_tables[j].vram;
++                break;
++            }
+         }
+ 
+         // TODO this assumes that the jump table is in the same section as the function itself
+@@ -322,6 +351,10 @@ bool N64Recomp::analyze_function(const N64Recomp::Context& context, const N64Rec
+             // Retrieve the current entry of the jump table
+             // TODO same as above
+             uint32_t rom_addr = vram + func.rom - func.vram;
++            // A function table can be in another section entirely
++            if (vram < section->ram_addr || size_t(rom_addr) + 4 > context.rom.size()) {
++                break;
++            }
+             uint32_t jtbl_word = byteswap(*reinterpret_cast<const uint32_t*>(&context.rom[rom_addr]));
+ 
+             if (cur_jtbl.got_offset.has_value() && got_ram_addr.has_value()) {
+@@ -340,12 +373,14 @@ bool N64Recomp::analyze_function(const N64Recomp::Context& context, const N64Rec
+         }
+ 
+         if (cur_jtbl.entries.size() == 0) {
+-            fmt::print("Failed to determine size of jump table at 0x{:08X} for instruction at 0x{:08X}\n", cur_jtbl.vram, cur_jtbl.jr_vram);
+-            return false;
++            // Nothing in it is in this function, so it's a table of function pointers and this is a tail call through it.
++            fmt::print("[Info] Tail call through a function table at 0x{:08X} for instruction at 0x{:08X}\n", cur_jtbl.vram, cur_jtbl.jr_vram);
+         }
+ 
+         //fmt::print("Jtbl at 0x{:08X} (rom 0x{:08X}) with {} entries used by instr at 0x{:08X}\n", cur_jtbl.vram, cur_jtbl.rom, cur_jtbl.entries.size(), cur_jtbl.jr_vram);
+     }
+ 
++    std::erase_if(stats.jump_tables, [](const JumpTable& jtbl) { return jtbl.entries.empty(); });
++
+     return true;
+ }
+diff --git a/src/cgenerator.cpp b/src/cgenerator.cpp
+index 94f85c5..7ad1156 100644
+--- a/src/cgenerator.cpp
++++ b/src/cgenerator.cpp
+@@ -524,14 +524,15 @@ void N64Recomp::CGenerator::emit_muldiv(InstrId instr_id, int reg1, int reg2) co
+             fmt::print(output_file, "DMULTU(U64({}), U64({}), &lo, &hi);\n", gpr_to_string(reg1), gpr_to_string(reg2));
+             break;
+         case InstrId::cpu_div:
++            // Dividing by zero doesn't fault on the N64, it leaves these values in lo and hi.
+             // Cast to 64-bits before division to prevent artihmetic exception for s32(0x80000000) / -1
+-            fmt::print(output_file, "lo = S32(S64(S32({0})) / S64(S32({1}))); hi = S32(S64(S32({0})) % S64(S32({1})));\n", gpr_to_string(reg1), gpr_to_string(reg2));
++            fmt::print(output_file, "if (S32({1}) == 0) {{ lo = S32({0}) < 0 ? 1 : S32(-1); hi = S32({0}); }} else {{ lo = S32(S64(S32({0})) / S64(S32({1}))); hi = S32(S64(S32({0})) % S64(S32({1}))); }}\n", gpr_to_string(reg1), gpr_to_string(reg2));
+             break;
+         case InstrId::cpu_ddiv:
+             fmt::print(output_file, "DDIV(S64({}), S64({}), &lo, &hi);\n", gpr_to_string(reg1), gpr_to_string(reg2));
+             break;
+         case InstrId::cpu_divu:
+-            fmt::print(output_file, "lo = S32(U32({0}) / U32({1})); hi = S32(U32({0}) % U32({1}));\n", gpr_to_string(reg1), gpr_to_string(reg2));
++            fmt::print(output_file, "if (U32({1}) == 0) {{ lo = S32(-1); hi = S32({0}); }} else {{ lo = S32(U32({0}) / U32({1})); hi = S32(U32({0}) % U32({1})); }}\n", gpr_to_string(reg1), gpr_to_string(reg2));
+             break;
+         case InstrId::cpu_ddivu:
+             fmt::print(output_file, "DDIVU(U64({}), U64({}), &lo, &hi);\n", gpr_to_string(reg1), gpr_to_string(reg2));
 diff --git a/src/recompilation.cpp b/src/recompilation.cpp
-index a54b85f..64a6249 100644
+index a54b85f..d06fc5c 100644
 --- a/src/recompilation.cpp
 +++ b/src/recompilation.cpp
 @@ -28,10 +28,11 @@ JalResolutionResult resolve_jal(const N64Recomp::Context& context, size_t cur_se
@@ -30,3 +138,16 @@ index a54b85f..64a6249 100644
                  matched_funcs.push_back(target_func_index);
              }
          }
+@@ -566,6 +567,12 @@ bool process_instruction(GeneratorType& generator, const N64Recomp::Context& con
+         print_indent();
+         generator.emit_return(context, func_index);
+         break;
++    case InstrId::cpu_cache:
++        // There's no cache to maintain
++        break;
++    case InstrId::cpu_teq:
++        // GCC puts these after divisions to trap on a zero divisor
++        break;
+     case InstrId::cpu_break:
+         print_indent();
+         generator.emit_do_break(instr_vram);

@@ -73,6 +73,6 @@ namespace recompui {
     void init_settings();
     void update_settings_overlay();
 
-    // UI sound, played by the game on its next frame (patches/ui_sound.c)
-    void play_ui_sound(UiSound sound);
+    // The game makes the sounds in tmlrecomp. Here it hasn't started yet when these menus are up, so they're silent.
+    inline void play_ui_sound(UiSound) {}
 } // namespace recompui

@@ -38,7 +38,8 @@ namespace recompui {
     };
 
     // loads the document hidden, layers live as long as the UI
-    Layer* load_layer(const std::filesystem::path& rml, bool captures_input, bool captures_mouse);
+    // themed: with the stone look of the native menus
+    Layer* load_layer(const std::filesystem::path& rml, bool captures_input, bool captures_mouse, bool themed = true);
     void show_layer(Layer* layer);
     void hide_layer(Layer* layer);
     // shows or hides it if needed
@@ -246,11 +247,6 @@ namespace recompui {
     void update_textbox();
 
     void get_window_size(int& width, int& height);
-    void set_cursor_visible(bool visible);
-    void update_supported_options();
-    void toggle_fullscreen();
-    // Escape in game: leaves fullscreen, or asks to quit
-    void escape_pressed();
 
     bool get_cont_active(void);
     void set_cont_active(bool active);

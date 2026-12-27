@@ -17,11 +17,11 @@
 #include "RmlUi_Platform_SDL.h"
 
 #include "recomp_ui.h"
+#include "../ut/hitch.h"
 #include "recomp_input.h"
 #include "game_info.h"
 #include "librecomp/game.hpp"
 #include "ultramodern/error_handling.hpp"
-#include "tml_config.h"
 #include "tml_support.h"
 #include "ui_rml_hacks.h"
 #include "ui_components.h"
@@ -30,6 +30,8 @@
 #include "recomp_settings.h"
 #include "ui_renderer.h"
 #include "ui_assets.h"
+#include "../ut/menu.h"
+#include "../ut/ut.h"
 
 bool can_focus(Rml::Element* element) {
     return element->GetOwnerDocument() != nullptr &&
@@ -141,6 +143,8 @@ public:
 
         int width, height;
         SDL_GetWindowSizeInPixels(window, &width, &height);
+        width = std::max(width, 1);
+        height = std::max(height, 1);
 
         context = Rml::CreateContext("main", Rml::Vector2i(width, height));
 
@@ -164,12 +168,7 @@ public:
                 Rml::LoadFontFace(font.string(), face.fallback_face);
             }
 
-            // boss, map scroll and control prompt fonts, registered under plain family names since their own names have
-            // spaces
-            static std::vector<Rml::byte> rodin = read_asset("RodinUB.otf");
-            Rml::LoadFontFace({ rodin.data(), rodin.size() }, "Rodin", Rml::Style::FontStyle::Normal);
-            static std::vector<Rml::byte> matisse = read_asset("MatisseEB.otf");
-            Rml::LoadFontFace({ matisse.data(), matisse.size() }, "Matisse", Rml::Style::FontStyle::Normal);
+            // the control prompts, under a plain family name since its own has spaces
             static std::vector<Rml::byte> rounded = read_asset("mplus/MPLUSRounded1c-Bold.ttf");
             Rml::LoadFontFace({ rounded.data(), rounded.size() }, "Rounded", Rml::Style::FontStyle::Normal,
                               Rml::Style::FontWeight::Bold);
@@ -178,7 +177,6 @@ public:
 
     void create_menus() {
         recompui::install_menu_bindings();
-        recompui::load_hd_items();
         for (const recompui::Component& component : recompui::components()) {
             if (component.init != nullptr) {
                 component.init();
@@ -208,9 +206,6 @@ public:
             mouse_is_active_initialized = true;
         }
 
-        if (mouse_is_active_initialized) {
-            recompui::set_cursor_visible(mouse_is_active);
-        }
     }
 
     void update_focus(bool mouse_moved, bool non_mouse_interacted) {
@@ -356,18 +351,6 @@ bool recompui::try_deque_event(SDL_Event& out) {
     return ui_event_queue.try_dequeue(out);
 }
 
-void apply_background_input_mode() {
-    static recomp::BackgroundInputMode last_input_mode = recomp::BackgroundInputMode::OptionCount;
-
-    recomp::BackgroundInputMode cur_input_mode = recomp::get_background_input_mode();
-
-    if (last_input_mode != cur_input_mode) {
-        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,
-                    cur_input_mode == recomp::BackgroundInputMode::On ? "1" : "0");
-    }
-    last_input_mode = cur_input_mode;
-}
-
 bool recompui::get_cont_active() {
     return ui_state->cont_is_active;
 }
@@ -382,7 +365,8 @@ void recompui::activate_mouse() {
 }
 
 void draw_hook(RT64::RenderCommandList* command_list, RT64::RenderFramebuffer* swap_chain_framebuffer) {
-    apply_background_input_mode();
+    ut::shown_frames++;
+    ut::hitch_shown_frame();
 
     // Return early if the ui context has been destroyed already.
     if (!ui_state) {
@@ -403,11 +387,6 @@ void draw_hook(RT64::RenderCommandList* command_list, RT64::RenderFramebuffer* s
         ui_state->last_active_mouse_position,
     };
     recompui::InputFrame input = recompui::process_ui_events(input_target);
-
-    recomp::InputField scanned_field = recomp::get_scanned_input();
-    if (scanned_field != recomp::InputField{}) {
-        recomp::finish_scanning_input(scanned_field);
-    }
 
     ui_state->update_primary_input(input.mouse_moved, input.non_mouse_interacted);
     ui_state->update_focus(input.mouse_moved, input.non_mouse_interacted);
@@ -431,9 +410,13 @@ void draw_hook(RT64::RenderCommandList* command_list, RT64::RenderFramebuffer* s
     }
 
     ui_state->render_interface.end_frame();
+    ut::set_menu_state(ui_state->is_capturing_input(), ui_state->mouse_is_active);
 }
 
 void deinit_hook() {
+    if (!ui_state) {
+        return;
+    }
     recompui::hide_all_layers();
     recompui::shutdown_frontend();
 
@@ -448,11 +431,12 @@ void recompui::set_render_hooks() {
 }
 
 void recompui::message_box(const char* msg) {
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, tml::program_name.data(), msg, nullptr);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, game::program_name.data(), msg, nullptr);
     printf("[ERROR] %s\n", msg);
 }
 
-recompui::Layer* recompui::load_layer(const std::filesystem::path& rml, bool captures_input, bool captures_mouse) {
+recompui::Layer* recompui::load_layer(const std::filesystem::path& rml, bool captures_input, bool captures_mouse,
+                                      bool themed) {
     std::lock_guard lock{ ui_state_mutex };
     Rml::ElementDocument* document = ui_state->context->LoadDocument(rml.string());
     if (document == nullptr) {
@@ -461,7 +445,7 @@ recompui::Layer* recompui::load_layer(const std::filesystem::path& rml, bool cap
     }
     static Rml::SharedPtr<Rml::StyleSheetContainer> theme =
         Rml::Factory::InstanceStyleSheetFile(tml::get_asset_path(game::ui_theme).string());
-    if (theme) {
+    if (theme && themed) {
         document->SetStyleSheetContainer(document->GetStyleSheetContainer()->CombineStyleSheetContainer(*theme));
     }
     auto layer = std::make_unique<Layer>(Layer{ document, captures_input, captures_mouse });
@@ -505,10 +489,6 @@ bool recompui::is_layer_shown(const Layer* layer) {
     }
 
     return ui_state->is_layer_shown(layer);
-}
-
-bool recompui::is_game_covered() {
-    return is_capturing_input() && !pause_menu_visible() && !dialog_open();
 }
 
 bool recompui::is_capturing_input() {
