@@ -12,7 +12,7 @@ namespace RT64 {
 
 namespace ut {
     // mouse aiming, in degrees
-    bool is_aiming();
+    bool is_aiming(int within = 200); // milliseconds
     void aim(float right, float down);
     void reset_aim();
 

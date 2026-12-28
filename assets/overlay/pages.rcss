@@ -39,7 +39,7 @@ b { font-weight: bold; }
 	margin: 12dp 0dp 18dp;
 }
 
-/* a text option, and the fields of the Archipelago page */
+/* a text option, and the fields of the Randomizer page */
 input.text, input.password
 {
 	padding: 12dp 14dp;
@@ -238,7 +238,7 @@ input.text:hover, input.password:hover, input.text:focus, input.password:focus
 
 .switch.on .switch__floater { left: 74dp; background-color: #22B14C; }
 
-/* archipelago */
+/* randomizer */
 .ap__status { margin: 12dp 20dp; font-size: 24dp; line-height: 32dp; color: #CCCCCC; }
 .ap__status.good { color: #45D043; }
 .ap__status.bad { color: #F86039; }

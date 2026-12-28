@@ -1,4 +1,4 @@
-// What Archipelago changes in the game. The hooks are in tools/recomp/ut.toml.
+// What the randomizer changes in the game, for a single player seed or Archipelago. The hooks are in tools/recomp/ut.toml.
 //
 // Every reward goes through the game's Item_Give. A reward that's a check is kept from the player and reported instead,
 // and what the multiworld sends is given with the same function. Shops look at what the player owns to decide what's
@@ -15,6 +15,8 @@
 #include "recomp.h"
 
 #include "ap.h"
+#include "menu.h"
+#include "randomizer.h"
 
 extern "C" void Item_Give(uint8_t* rdram, recomp_context* ctx);
 
@@ -47,6 +49,8 @@ constexpr uint32_t save_ap = save + 0xA10;
 constexpr uint32_t ap_magic = save_ap, ap_index = save_ap + 2, ap_tag = save_ap + 4, ap_checked = save_ap + 8;
 constexpr int ap_checked_size = 12;
 constexpr uint16_t magic = 0x4150;
+// A file with a single player seed: that's where the tag is, and its options where the index is
+constexpr uint16_t single_magic = 0x5253;
 static_assert(num_locations <= ap_checked_size * 8);
 
 constexpr uint32_t play_scene = 0xA4, play_player = 0x1C40;
@@ -77,7 +81,10 @@ uint32_t set_upgrade(uint32_t word, int which, uint32_t level) {
     return (word & ~upgrades[which].mask) | level << upgrades[which].shift;
 }
 
-bool is_ap_file() { return get16(ap_magic) == magic; }
+bool is_single_file() { return get16(ap_magic) == single_magic; }
+bool is_ap_file() { return get16(ap_magic) == magic || is_single_file(); }
+int single_item(int location) { return (int)rando::layout(get32(ap_tag), get16(ap_index))[location]; }
+std::vector<int> to_give; // checks of a single player seed whose items come with the next frame
 bool is_checked(int location) { return get8(ap_checked + location / 8) >> (location % 8) & 1; }
 void set_checked(int location) {
     uint32_t a = ap_checked + location / 8;
@@ -229,7 +236,11 @@ void do_check(int location) {
     }
     uint32_t tag = ap::get_seed_tag();
     std::string what;
-    if (tag != 0 && tag == get32(ap_tag)) {
+    if (is_single_file()) {
+        // not right now, a shop may be looking at the shadow
+        to_give.push_back(location);
+        what = item_table[single_item(location)].name;
+    } else if (tag != 0 && tag == get32(ap_tag)) {
         ap::send_checks({ location });
         what = ap::describe_check(location);
     }
@@ -293,8 +304,58 @@ bool is_fresh_file() {
            get8(save_upgrades_bought) == 0;
 }
 
+int count_checked() {
+    int count = 0;
+    for (int i = 0; i < num_locations; i++) count += is_checked(i);
+    return count;
+}
+
+// Returns true when the file has a single player seed. It keeps that, whatever the menu says.
+bool sync_single(recomp_context* ctx, uint32_t play) {
+    static bool told = false;
+    rando::Settings settings = rando::get_settings();
+    // not while the seed is still being picked
+    if (!is_ap_file() && settings.mode == rando::Mode::Single && ap::get_seed_tag() == 0 && !ut::menu_open()) {
+        if (is_fresh_file()) {
+            for (uint32_t i = 0; i < 8 + ap_checked_size; i++) put8(save_ap + i, 0);
+            put16(ap_magic, single_magic);
+            put16(ap_index, (uint16_t)rando::options_of(settings));
+            put32(ap_tag, settings.seed);
+            ap::notify("This file now uses seed " + std::to_string(settings.seed));
+        } else if (!told) {
+            told = true;
+            ap::notify("This file was started without the randomizer, start a new one to play");
+        }
+    }
+    if (!is_single_file()) {
+        to_give.clear();
+        return false;
+    }
+    while (!to_give.empty()) {
+        // the first, second... of its kind, going by what was given before
+        int item = single_item(to_give.front()), copy = 0;
+        for (int i = 0; i < num_locations; i++) copy += is_checked(i) && single_item(i) == item;
+        for (int location : to_give) copy -= single_item(location) == item;
+        to_give.erase(to_give.begin());
+        give(ctx, play, item, copy);
+    }
+    int scene = (int16_t)get16(play + play_scene);
+    static uint32_t told_seed = 0;
+    uint32_t seed = get32(ap_tag);
+    if ((scene == scene_ending || scene == scene_credits || get8(save_cleared) != 0) && told_seed != seed) {
+        told_seed = seed;
+        ap::notify("You finished seed " + std::to_string(seed));
+    }
+    return true;
+}
+
 void sync(recomp_context* ctx, uint32_t play) {
     static uint32_t warned_tag = 0;
+    if (sync_single(ctx, play)) {
+        rando::set_file({ rando::File::Single, get32(ap_tag), get16(ap_index), count_checked(), num_locations });
+        return;
+    }
+    rando::set_file({ is_ap_file() ? rando::File::Archipelago : rando::File::Normal });
     uint32_t tag = ap::get_seed_tag();
     if (tag == 0) {
         return;
@@ -424,6 +485,8 @@ extern "C" void ut_ap_frame(uint8_t* memory, recomp_context* ctx) {
     shadow_depth = 0;
     uint32_t play = (uint32_t)ctx->r4;
     if (get32(save_game_mode) != 0 && (int16_t)get16(play + play_scene) != scene_credits) {
+        to_give.clear();
+        rando::set_file({});
         return;
     }
     if (get32(play + play_player) != 0) {

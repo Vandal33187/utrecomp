@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iterator>
+#include <map>
 
 #include "ui_menu_input.h"
 
@@ -107,8 +108,14 @@ namespace {
     constexpr float axis_on = 0.5f;
     constexpr float axis_off = 0.15f;
 
-    // which way each axis is pushed past its threshold, negative and positive
-    std::array<std::array<bool, 2>, SDL_CONTROLLER_AXIS_MAX> axis_down{};
+    // which way each axis is pushed past its threshold, negative and positive, for each pad: Steam can show the same one twice
+    std::map<SDL_JoystickID, std::array<std::array<bool, 2>, SDL_CONTROLLER_AXIS_MAX>> axis_down;
+
+    // The button or axis that holds a direction. Only that one lets go of it, a stick at rest still says so now and then.
+    struct {
+        SDL_JoystickID pad = -1;
+        int button = -1, axis = -1;
+    } holding;
 
     std::optional<MenuPress> key_press(const SDL_KeyboardEvent& key, MenuStyle style) {
         SDL_Scancode code = key.keysym.scancode;
@@ -225,7 +232,7 @@ namespace {
 
         for (int side = 0; side < 2; side++) {
             float signed_value = side == 0 ? -value : value;
-            bool& down = axis_down[axis][side];
+            bool& down = axis_down[axis_event.which][axis][side];
             if (signed_value > axis_on && !down) {
                 down = true;
                 if (result) {
@@ -265,6 +272,13 @@ std::optional<recompui::MenuPress> recompui::menu_press(const SDL_Event& event, 
         case SDL_CONTROLLERBUTTONDOWN: result = button_press(event.cbutton.button, style); break;
         case SDL_CONTROLLERAXISMOTION: result = axis_press(event.caxis, style); break;
         default: break;
+    }
+    if (result && result->held) {
+        if (event.type == SDL_CONTROLLERBUTTONDOWN) {
+            holding = { event.cbutton.which, event.cbutton.button, -1 };
+        } else {
+            holding = { event.caxis.which, -1, event.caxis.axis };
+        }
     }
     return result;
 }
@@ -307,6 +321,9 @@ std::optional<recompui::MenuKey> recompui::dpad_binding(const SDL_Event& event, 
 std::optional<recompui::MenuRelease> recompui::menu_release(const SDL_Event& event) {
     if (event.type == SDL_CONTROLLERBUTTONUP) {
         int button = event.cbutton.button;
+        if (event.cbutton.which != holding.pad || button != holding.button) {
+            return std::nullopt;
+        }
         if (button == SDL_CONTROLLER_BUTTON_DPAD_UP || button == SDL_CONTROLLER_BUTTON_DPAD_DOWN) {
             return MenuRelease{ false, true };
         }
@@ -317,7 +334,7 @@ std::optional<recompui::MenuRelease> recompui::menu_release(const SDL_Event& eve
     }
     if (event.type == SDL_CONTROLLERAXISMOTION) {
         int axis = event.caxis.axis;
-        if (axis != SDL_CONTROLLER_AXIS_LEFTX && axis != SDL_CONTROLLER_AXIS_LEFTY) {
+        if (event.caxis.which != holding.pad || axis != holding.axis) {
             return std::nullopt;
         }
         float value = event.caxis.value * (1.0f / 32768.0f);

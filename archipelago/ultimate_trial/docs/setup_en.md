@@ -14,7 +14,7 @@
 
 ## Playing
 
-1. Start the game and press F8, or open the menu with Esc or the Back/View button on a controller and go to the Archipelago page. Enter the server, your player name and the password if there is one, then Connect.
+1. Start the game and press F8, or open the menu with Esc or the Back/View button on a controller and go to the Randomizer page. Choose Archipelago, enter the server, your player name and the password if there is one, then Connect.
 2. Start a **new** file. It belongs to this multiworld from then on. A file that already has items in it stays a normal
    file, and a file of another multiworld is left alone.
 3. Save like usual. Items and checks since the last save are repeated when you load an older one, nothing gets lost.

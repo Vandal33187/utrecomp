@@ -72,6 +72,74 @@ index af6f18d..a6fbdcc 100644
      std::filesystem::remove(temp_path, ec);
      return true;
  }
+diff --git a/librecomp/src/overlays.cpp b/librecomp/src/overlays.cpp
+index 8c8e5d1..c1ebced 100644
+--- a/librecomp/src/overlays.cpp
++++ b/librecomp/src/overlays.cpp
+@@ -34,6 +34,14 @@ struct LoadedSection {
+ };
+ 
+ static std::unordered_map<uint32_t, uint16_t> code_sections_by_rom{};
++// Relocations, section_addresses and code_sections_by_rom use a section's own index, which isn't its position in the
++// table when the ROM doesn't have the sections in that order. This gives the position.
++static std::unordered_map<uint16_t, size_t> code_section_positions{};
++
++static SectionTableEntry* find_code_section(uint16_t index) {
++    auto it = code_section_positions.find(index);
++    return it == code_section_positions.end() ? nullptr : &sections_info.code_sections[it->second];
++}
+ static std::unordered_map<uint32_t, uint16_t> patch_code_sections_by_rom{};
+ static std::vector<LoadedSection> loaded_sections{};
+ static std::unordered_map<int32_t, recomp_func_t*> func_map{};
+@@ -134,12 +142,12 @@ const std::unordered_map<uint32_t, uint16_t>& recomp::overlays::get_vrom_to_sect
+ }
+ 
+ uint32_t recomp::overlays::get_section_ram_addr(uint16_t code_section_index) {
+-    return sections_info.code_sections[code_section_index].ram_addr;
++    return find_code_section(code_section_index)->ram_addr;
+ }
+ 
+ std::span<const RelocEntry> recomp::overlays::get_section_relocs(uint16_t code_section_index) {
+-    if (code_section_index < sections_info.num_code_sections) {
+-        const auto& section = sections_info.code_sections[code_section_index];
++    if (const SectionTableEntry* found = find_code_section(code_section_index)) {
++        const auto& section = *found;
+         return std::span{ section.relocs, section.num_relocs };
+     }
+     assert(false);
+@@ -286,7 +294,8 @@ void recomp::overlays::init_overlays() {
+         SectionTableEntry* code_section = &sections_info.code_sections[section_index];
+ 
+         section_addresses[sections_info.code_sections[section_index].index] = code_section->ram_addr;
+-        code_sections_by_rom[code_section->rom_addr] = section_index;        
++        code_sections_by_rom[code_section->rom_addr] = code_section->index;
++        code_section_positions[code_section->index] = section_index;        
+     }
+ 
+     load_patch_functions();
+@@ -294,11 +303,11 @@ void recomp::overlays::init_overlays() {
+ 
+ // Finds a function given a section's index and the function's offset into the section.
+ bool recomp::overlays::get_func_entry_by_section_index_function_offset(uint16_t code_section_index, uint32_t function_offset, FuncEntry& func_out) {
+-    if (code_section_index >= sections_info.num_code_sections) {
++    SectionTableEntry* section = find_code_section(code_section_index);
++    if (section == nullptr) {
+         return false;
+     }
+ 
+-    SectionTableEntry* section = &sections_info.code_sections[code_section_index];
+     if (function_offset >= section->size) {
+         return false;
+     }
+@@ -355,7 +364,7 @@ recomp_func_t* recomp::overlays::get_func_by_section_rom_function_vram(uint32_t
+         return nullptr;
+     }
+ 
+-    SectionTableEntry* section = &sections_info.code_sections[find_section_it->second];
++    SectionTableEntry* section = find_code_section(find_section_it->second);
+     int32_t func_offset = function_vram - section->ram_addr;
+     
+     return get_func_by_section_index_function_offset(find_section_it->second, func_offset);
 diff --git a/librecomp/src/pi.cpp b/librecomp/src/pi.cpp
 index d7ebd53..8326f32 100644
 --- a/librecomp/src/pi.cpp

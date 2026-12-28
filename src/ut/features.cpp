@@ -1,6 +1,7 @@
 // What the settings menu turns on inside the game: the right stick camera, separate volumes and autosave. The hooks are at
 // the end of tools/recomp/ut.toml.
 
+#include <vector>
 #include <algorithm>
 #include <atomic>
 #include <bit>
@@ -20,7 +21,7 @@
 
 void ut_debug_frame(uint8_t* rdram, recomp_context* ctx, uint32_t play); // debug.cpp
 
-extern "C" void func_80041770(uint8_t* rdram, recomp_context* ctx); // Camera_BGCheck(camera, from, to)
+extern "C" void func_80041558(uint8_t* rdram, recomp_context* ctx); // Camera_BGCheckInfo(camera, from, to): the place, the wall's normal...
 extern "C" void func_800AF190(uint8_t* rdram, recomp_context* ctx); // Play_SaveSceneFlags(play)
 extern "C" void func_8009A740(uint8_t* rdram, recomp_context* ctx); // Sram_WriteSave(sram)
 
@@ -89,9 +90,77 @@ bool can_turn(uint8_t* rdram, uint32_t cam) {
             break; // normal, climbing, jumping, hanging, falling, charging, standing still, pushing
         default: return false;
     }
-    // Rooms with a fixed view have another function for their normal mode
+    // 2 is the usual camera and 24 the one under water. Rooms with a fixed view have another for their normal mode
     uint32_t modes = word(rdram, camera_settings + half(rdram, cam + camera_setting) * 8 + 4);
-    return half(rdram, modes) == 2;
+    int function = half(rdram, modes);
+    return function == 2 || function == 24;
+}
+
+// The ladder in the stronghold ends in a stone box that's barely deeper than Link. The game takes the camera in there with him,
+// where it ends up in his head and then behind the stones. Here it goes on up with him outside, as far away as before.
+constexpr float shaft_bottom = -264.0f, shaft_front = -2827.0f;
+bool stay_out_of_shaft(uint8_t* rdram, uint32_t cam) {
+    static Vec3 offset; // from Link to the eye before he went in
+    static bool known = false;
+    uint32_t play = word(rdram, cam + camera_play), player = word(rdram, play + play_player);
+    if (half(rdram, play + play_scene) != 0xB || player == 0) {
+        known = false;
+        return false;
+    }
+    Vec3 link = read(rdram, player + 0x24), center = read(rdram, cam + camera_at), eye = read(rdram, cam + camera_eye);
+    bool on_ladder = link.x > 3600 && link.x < 3685 && link.z > -2745 && link.z < -2600 && link.y > -340 && link.y < -100;
+    if (!on_ladder || center.y <= shaft_bottom) {
+        offset = { eye.x - center.x, eye.y - center.y, eye.z - center.z };
+        known = link.x > 3500 && link.x < 3785 && std::hypot(offset.x, offset.z) > 100;
+        return false;
+    }
+    if (!known) offset = { 0, -31, -213 };
+    offset.y *= 0.8f; // the game's gets level with him there as well
+    eye = { center.x + offset.x, center.y + offset.y, center.z + offset.z };
+    write(rdram, cam + camera_eye, eye);
+    write(rdram, cam + camera_eye_next, eye);
+    return true;
+}
+
+// The game stops the eye one unit in front of a wall. Pictures, reliefs and beams stick out farther than that and have no
+// collision, so the camera got inside of them. This keeps it as far from walls as The Missing Link's camera.
+struct Seen { bool blocked; Vec3 place, normal; }; // what the game's check found, the place is one unit in front of it
+template <typename Check>
+Vec3 keep_clear(Vec3 from, Vec3 eye, float yaw, Check check) {
+    constexpr float clearance = 20, glance = 0.35f, closest = 24;
+    auto along = [](Vec3 a, Vec3 dir, float by) { return Vec3{ a.x + dir.x * by, a.y + dir.y * by, a.z + dir.z * by }; };
+    auto dot = [](Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; };
+    struct Wall { float reach, facing; Vec3 normal; }; // how far it is, how much it faces us
+    auto wall = [&](Vec3 from, Vec3 dir, float far, Wall& out) {
+        Seen seen = check(from, along(from, dir, far));
+        if (!seen.blocked || seen.normal.y > 0.5f) return false; // the ground may be close
+        Vec3 there = along(seen.place, seen.normal, -1);
+        out = { dot({ there.x - from.x, there.y - from.y, there.z - from.z }, dir), -dot(seen.normal, dir), seen.normal };
+        return out.facing > 0;
+    };
+    Vec3 dir = { eye.x - from.x, eye.y - from.y, eye.z - from.z };
+    float length = std::hypot(dir.x, dir.y, dir.z);
+    if (length < 1) return eye;
+    dir = { dir.x / length, dir.y / length, dir.z / length };
+    Wall behind;
+    if (wall(from, dir, length + clearance, behind)) {
+        float allowed = std::min(length, behind.reach - clearance / std::max(behind.facing, glance));
+        eye = along(from, dir, std::max(allowed, std::min(closest, behind.reach - 2)));
+    }
+    // the walls beside it, which the line from Link doesn't touch
+    Vec3 pushed = eye;
+    bool moved = false;
+    for (float side : { 1.0f, -1.0f }) {
+        Wall beside;
+        if (wall(pushed, { side * std::cos(yaw), 0, side * -std::sin(yaw) }, clearance, beside)) {
+            pushed = along(pushed, beside.normal, std::max(clearance - beside.reach, 0.0f) * beside.facing);
+            moved = true;
+        }
+    }
+    if (moved) { // never through something else
+        if (!check(from, pushed).blocked) eye = pushed;
+    }
+    return eye;
 }
 } // namespace
 
@@ -106,8 +175,16 @@ extern "C" void ut_camera(uint8_t* rdram, recomp_context* ctx, gpr camera_addres
     if (half(rdram, cam + camera_id) != 0) {
         return;
     }
+    static Vec3 turned_eye;
+    static bool turned = false; // the player moved the camera below the shaft
+    bool shaft = stay_out_of_shaft(rdram, cam);
+    turned &= shaft;
     if (!ut::settings.free_camera || !can_turn(rdram, cam)) {
         camera.active = false;
+        if (turned) {
+            write(rdram, cam + camera_eye, turned_eye);
+            write(rdram, cam + camera_eye_next, turned_eye);
+        }
         return;
     }
     float x = stick_x, y = stick_y;
@@ -136,18 +213,80 @@ extern "C" void ut_camera(uint8_t* rdram, recomp_context* ctx, gpr camera_addres
     eye = { center.x + distance * std::cos(camera.pitch) * std::sin(camera.yaw), center.y + distance * std::sin(camera.pitch),
             center.z + distance * std::cos(camera.pitch) * std::cos(camera.yaw) };
     // the game's own check for walls, it moves the eye in front of them
-    recomp_context call = *ctx;
     uint32_t stack = ((uint32_t)ctx->r29 - 0x100) & ~7u;
-    write(rdram, stack + 0x40, center);
-    write(rdram, stack + 0x50, eye);
-    call.r29 = at(stack);
-    call.r4 = at(cam);
-    call.r5 = at(stack + 0x40);
-    call.r6 = at(stack + 0x50);
-    func_80041770(rdram, &call);
-    eye = read(rdram, stack + 0x50);
+    auto check = [&](Vec3 from, Vec3 to) {
+        recomp_context call = *ctx;
+        write(rdram, stack + 0x40, from);
+        write(rdram, stack + 0x50, to);
+        call.r29 = at(stack);
+        call.r4 = at(cam);
+        call.r5 = at(stack + 0x40);
+        call.r6 = at(stack + 0x50);
+        func_80041558(rdram, &call);
+        bool blocked = (int32_t)call.r2 != 0; // with nothing in the way it still moves the place one unit nearer
+        return Seen{ blocked, blocked ? read(rdram, stack + 0x50) : to, read(rdram, stack + 0x5C) };
+    };
+    Vec3 from = center;
+    if (shaft) { // from right outside, or it stops at the stones around him
+        from.z = shaft_front - 8;
+        eye.z = std::min(eye.z, from.z); // the wall there is open to the side
+    }
+    if (!shaft) eye = keep_clear(from, eye, camera.yaw, check);
+    eye = check(from, eye).place;
     write(rdram, cam + camera_eye, eye);
     write(rdram, cam + camera_eye_next, eye);
+    turned = shaft;
+    turned_eye = eye;
+}
+
+// ---- the map in the pause menu ----
+
+// The opening in this page's frame reaches a little higher than the picture of the map, so the area behind the menu showed through
+// in between. The picture's first strip starts higher here, which is black.
+extern "C" void ut_map_page(uint8_t* rdram, recomp_context* ctx) {
+    constexpr uint32_t map_vertices = 0x10768 + 0x14C, vertex_size = 0x10, first = 188; // play's pause menu
+    constexpr int top = 58, raised = 60;
+    uint32_t play = (uint32_t)ctx->r4, corner = word(rdram, play + map_vertices) + first * vertex_size;
+    if (corner < 0x80000000u || corner >= 0x80800000u) return;
+    for (uint32_t at_corner : { corner, corner + vertex_size }) {
+        if (half(rdram, at_corner + 2) == top) MEM_H(2, at(at_corner)) = raised;
+    }
+}
+
+// ---- pictures on walls ----
+
+// The hack draws some posters, carpets and arrows on the walls from both sides, a few units in front of the wall. The
+// camera stops one unit in front of it, so it ended up behind them and they covered the screen. Their backs are left
+// out here, like those of the other pictures, and the camera looks right through.
+static void hide_backs_of_pictures(uint8_t* rdram, uint32_t play) {
+    constexpr uint32_t play_rooms = 0x11CE8, room_size = 0x14, room_segment = 0xC; // this room and the last one
+    struct Place { int scene, room; std::vector<uint32_t> modes; }; // where the room sets how they're drawn
+    static const Place places[] = {
+        { 0x18, 0, { 0x1A158, 0x1A1C0, 0x1A228, 0x1AF08 } }, // Bodger's Armory Shop
+        { 0x1D, 0, { 0x1CE50, 0x1D9A0, 0x1DA30 } }, // Laina's Fabric Shop, the arrow and a carpet
+        { 0x1E, 0, { 0x13818, 0x13888, 0x138F8, 0x13968, 0x139D8 } }, // Misty Bomb Bazaar
+        { 0x25, 0, { 0x19BF8, 0x19C68, 0x19D88, 0x1A178 } }, // Forge
+        { 0x29, 0, { 0x1F588 } }, // Misty Valley
+        { 0x2F, 0, { 0xDDA0, 0xDE08 } }, // Catacombs
+        { 0x31, 0, { 0xE528, 0xE928, 0xE9A8 } }, // Goddess Statue
+        { 0x35, 0, { 0x7F0F0, 0x7F5F0, 0x7F670 } }, // bar
+        { 0x57, 1, { 0x8E30, 0x8EB0 } }, // Gallery
+        { 0x57, 4, { 0x30178, 0x30738, 0x30FA0 } }, // Gallery
+        { 0x57, 5, { 0x196F0, 0x19758, 0x197D8 } }, // Gallery
+    };
+    int scene = half(rdram, play + play_scene);
+    for (const Place& place : places) {
+        if (place.scene != scene) continue;
+        for (uint32_t room = play + play_rooms; room < play + play_rooms + 2 * room_size; room += room_size) {
+            uint32_t data = word(rdram, room + room_segment);
+            if ((int8_t)byte(rdram, room) != place.room || data < 0x80000000 || data >= 0x80700000) continue;
+            for (uint32_t mode : place.modes) {
+                if (word(rdram, data + mode) == 0xD9000000 && word(rdram, data + mode + 4) == 0x00210005) {
+                    MEM_W(0, at(data + mode + 4)) = 0x00210405; // G_CULL_BACK
+                }
+            }
+        }
+    }
 }
 
 // ---- what's in view ----
@@ -284,6 +423,7 @@ extern "C" void ut_autosave(uint8_t* rdram, recomp_context* ctx, gpr play_addres
     static int since_save = 0, since_scene = 0, last_scene = -1;
     static bool moved = false;
     uint32_t play = (uint32_t)play_address;
+    hide_backs_of_pictures(rdram, play);
     if (word(rdram, save_game_mode) != 0) { // title screen and file select
         last_scene = -1;
         ut::hitch_area(-1);
@@ -329,4 +469,21 @@ extern "C" void ut_autosave(uint8_t* rdram, recomp_context* ctx, gpr play_addres
     call(func_8009A740, play + play_sram);
     fprintf(stderr, "autosaved in scene %d\n", scene);
     ap::notify("Saved", false);
+}
+
+extern "C" int hold_b_for_text(void) {
+    return ut::settings.hold_b_for_text;
+}
+
+extern "C" int show_extra_items(void) {
+    return ut::settings.show_extra_items;
+}
+
+extern "C" int hide_version(void) {
+    return ut::settings.hide_version;
+}
+
+// "Put Away" shows at once, see the hook
+extern "C" int put_away_now(void) {
+    return ut::settings.put_away_now;
 }

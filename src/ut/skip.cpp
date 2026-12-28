@@ -29,6 +29,7 @@ extern "C" {
 recomp_func_t play_update; // (play)
 recomp_func_t message_state; // (message context)
 recomp_func_t message_draw; // (play)
+void text_with_b(uint8_t* rdram, const recomp_context* ctx);
 }
 
 namespace {
@@ -117,6 +118,7 @@ extern "C" int skip_update(uint8_t* rdram, recomp_context* ctx) {
     bool pressed = (MEM_HU(0, at(play + input_start + input_pressed)) & button_start) != 0;
 
     if (state == State::Off || state == State::Asked) {
+        text_with_b(rdram, ctx);
         bool can = in_cutscene(rdram, play) && !changing_area(rdram, play);
         if (state == State::Asked && (!can || ++frames > question_frames)) {
             stop(rdram);

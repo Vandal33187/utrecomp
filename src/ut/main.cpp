@@ -31,6 +31,7 @@
 
 #include "ap.h"
 #include "menu.h"
+#include "randomizer.h"
 #include "mods.h"
 #include "hitch.h"
 #include "settings.h"
@@ -56,7 +57,7 @@ using ut::settings;
 using ut::Binding;
 
 const char* const ut::action_names[] = { "A", "B", "Z", "Start", "L", "R", "C up", "C down", "C left", "C right", "D-pad up", "D-pad down",
-                                         "D-pad left", "D-pad right", "Stick up", "Stick down", "Stick left", "Stick right",
+                                         "D-pad left", "D-pad right", "Extra 1", "Extra 2", "Extra 3", "Extra 4", "Extra 5", "Extra 6", "Extra 7", "Extra 8", "Extra 9", "Extra 0", "Stick up", "Stick down", "Stick left", "Stick right",
                                          "Menu", "Menu accept", "Menu reset" };
 
 ut::Bindings ut::default_bindings() {
@@ -80,6 +81,16 @@ ut::Bindings ut::default_bindings() {
     b[keyboard][act_dd][0] = key(SDL_SCANCODE_K);
     b[keyboard][act_dl][0] = key(SDL_SCANCODE_J);
     b[keyboard][act_dr][0] = key(SDL_SCANCODE_L);
+    b[keyboard][act_extra1][0] = key(SDL_SCANCODE_1);
+    b[keyboard][act_extra2][0] = key(SDL_SCANCODE_2);
+    b[keyboard][act_extra3][0] = key(SDL_SCANCODE_3);
+    b[keyboard][act_extra4][0] = key(SDL_SCANCODE_4);
+    b[keyboard][act_extra5][0] = key(SDL_SCANCODE_5);
+    b[keyboard][act_extra6][0] = key(SDL_SCANCODE_6);
+    b[keyboard][act_extra7][0] = key(SDL_SCANCODE_7);
+    b[keyboard][act_extra8][0] = key(SDL_SCANCODE_8);
+    b[keyboard][act_extra9][0] = key(SDL_SCANCODE_9);
+    b[keyboard][act_extra0][0] = key(SDL_SCANCODE_0);
     b[keyboard][act_up][0] = key(SDL_SCANCODE_W);
     b[keyboard][act_down][0] = key(SDL_SCANCODE_S);
     b[keyboard][act_left][0] = key(SDL_SCANCODE_A);
@@ -157,6 +168,11 @@ static void save_settings() {
     j["camera_invert"] = settings.camera_invert;
     j["background_input"] = settings.background_input;
     j["autosave"] = settings.autosave;
+    j["put_away_now"] = settings.put_away_now;
+    j["hold_b_for_text"] = settings.hold_b_for_text;
+    j["show_extra_items"] = settings.show_extra_items;
+    j["hide_version"] = settings.hide_version;
+    j["hide_hud"] = settings.hide_hud;
     for (int d = 0; d < ut::num_devices; d++) {
         for (int a = 0; a < ut::num_actions; a++) {
             for (const Binding& binding : settings.bindings[d][a]) {
@@ -213,10 +229,19 @@ static void load_settings() {
             settings.camera_invert = j.value("camera_invert", settings.camera_invert) & 3;
             settings.background_input = j.value("background_input", settings.background_input);
             settings.autosave = j.value("autosave", settings.autosave);
+            settings.put_away_now = j.value("put_away_now", settings.put_away_now);
+            settings.hold_b_for_text = j.value("hold_b_for_text", settings.hold_b_for_text);
+            settings.show_extra_items = j.value("show_extra_items", settings.show_extra_items);
+            settings.hide_version = j.value("hide_version", settings.hide_version);
+            settings.hide_hud = j.value("hide_hud", 0);
+            if (settings.hide_hud < 0 || settings.hide_hud > 2) settings.hide_hud = 0;
             for (int d = 0; j.contains("bindings") && d < ut::num_devices; d++) {
                 nlohmann::json device = j["bindings"].value(device_names[d], nlohmann::json::object());
                 for (int a = 0; a < ut::num_actions; a++) {
                     nlohmann::json list = device.value(ut::action_names[a], nlohmann::json());
+                    // 5 to 0 were for the buttons on the back and the stick clicks at first
+                    static const char* const names_before[] = { "Back L4", "Back R4", "Back L5", "Back R5", "Left stick click", "Right stick click" };
+                    if (list.is_null() && a >= ut::act_extra5 && a <= ut::act_extra0) list = device.value(names_before[a - ut::act_extra5], nlohmann::json());
                     for (size_t i = 0; list.is_array() && i < 2 && i < list.size(); i++) {
                         settings.bindings[d][a][i] = { (Binding::Type)std::clamp(list[i].at(0).get<int>(), 0, 5), list[i].at(1).get<int>() };
                     }
@@ -399,24 +424,29 @@ void reset_audio(uint32_t output_freq) {
 
 // ---- input ----
 
-// N64 controller bits
-enum : uint16_t {
+// N64 controller bits, and above them the buttons that only hold items, which dpad.cpp asks for (take_item_buttons)
+enum : uint32_t {
     BTN_A = 0x8000, BTN_B = 0x4000, BTN_Z = 0x2000, BTN_START = 0x1000,
     BTN_DU = 0x0800, BTN_DD = 0x0400, BTN_DL = 0x0200, BTN_DR = 0x0100,
     BTN_L = 0x0020, BTN_R = 0x0010, BTN_CU = 0x0008, BTN_CD = 0x0004, BTN_CL = 0x0002, BTN_CR = 0x0001,
+    BTN_X1 = 0x10000, BTN_X2 = 0x20000, BTN_X3 = 0x40000, BTN_X4 = 0x80000, BTN_X5 = 0x100000,
+    BTN_X6 = 0x200000, BTN_X7 = 0x400000, BTN_X8 = 0x800000, BTN_X9 = 0x1000000, BTN_X0 = 0x2000000,
 };
 
-static constexpr uint16_t action_buttons[] = { BTN_A, BTN_B, BTN_Z, BTN_START, BTN_L, BTN_R, BTN_CU, BTN_CD, BTN_CL, BTN_CR,
-                                               BTN_DU, BTN_DD, BTN_DL, BTN_DR };
+static constexpr uint32_t action_buttons[] = { BTN_A, BTN_B, BTN_Z, BTN_START, BTN_L, BTN_R, BTN_CU, BTN_CD, BTN_CL, BTN_CR,
+                                               BTN_DU, BTN_DD, BTN_DL, BTN_DR, 
+                                               BTN_X1, BTN_X2, BTN_X3, BTN_X4, BTN_X5, BTN_X6, BTN_X7, BTN_X8, BTN_X9, BTN_X0 };
 
 static std::mutex input_mutex;
 static std::vector<SDL_GameController*> controllers;
-static uint16_t cur_buttons = 0;
+static uint32_t cur_buttons = 0;
+static uint32_t item_pressed = 0; // since the game asked last
+static uint32_t items_on = 0; // which of the buttons for items have one, L4 first
 static float cur_x = 0.0f, cur_y = 0.0f;
 
 // UT_INPUT="seconds:buttons:duration,..." plays inputs by itself for testing, buttons in hex, l r u d for the stick,
 // L R U D for the mouse and M for its button
-struct ScriptedInput { double at, length; uint16_t buttons; float x, y; int mouse_x, mouse_y; bool click; };
+struct ScriptedInput { double at, length; uint32_t buttons; float x, y; int mouse_x, mouse_y; bool click; float turn = 0; }; // turn is the right stick
 static std::vector<ScriptedInput> script;
 static std::chrono::steady_clock::time_point script_start;
 
@@ -438,7 +468,9 @@ static void load_script() {
                 case 'U': in.mouse_y = -5; break;
                 case 'D': in.mouse_y = 5; break;
                 case 'M': in.click = true; break;
-                default: in.buttons = (uint16_t)strtoul(what, nullptr, 16); break;
+                case '<': in.turn = -1; break;
+                case '>': in.turn = 1; break;
+                default: in.buttons = (uint32_t)strtoul(what, nullptr, 16); break;
             }
             script.push_back(in);
         }
@@ -452,7 +484,19 @@ static void load_script() {
 static constexpr float mouse_degrees = 0.05f; // per step of the mouse
 static bool mouse_aiming = false; // the pointer is hidden and moves the view
 
+// The pointer stays inside the window, on another screen a click would take the keyboard away from the game. In a window
+// the menu lets go of it. SDL does it only while the window has the focus.
+static void hold_mouse() {
+    static bool held = false;
+    bool wanted = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) || !ut::menu_open();
+    if (wanted != held) {
+        held = wanted;
+        SDL_SetWindowMouseGrab(window, wanted ? SDL_TRUE : SDL_FALSE);
+    }
+}
+
 static void update_mouse() {
+    hold_mouse();
     bool wanted = ut::is_aiming() && !ut::menu_open() && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS);
     if (wanted != mouse_aiming) {
         mouse_aiming = wanted;
@@ -484,9 +528,10 @@ static void gyro_moved(const SDL_ControllerSensorEvent& event) {
 }
 
 // The arrow keys are out of reach with a hand on the mouse, so its button is the item button pressed last
-static uint16_t with_mouse_button(uint16_t buttons, bool pressed) {
-    static uint16_t item = 0;
-    for (uint16_t button : { BTN_CL, BTN_CD, BTN_CR, BTN_DU, BTN_DD, BTN_DL, BTN_DR }) {
+static uint32_t with_mouse_button(uint32_t buttons, bool pressed) {
+    static uint32_t item = 0;
+    for (uint32_t button : { BTN_CL, BTN_CD, BTN_CR, BTN_DU, BTN_DD, BTN_DL, BTN_DR, 
+                                               BTN_X1, BTN_X2, BTN_X3, BTN_X4, BTN_X5, BTN_X6, BTN_X7, BTN_X8, BTN_X9, BTN_X0 }) {
         if (buttons & button) {
             item = button;
         }
@@ -494,22 +539,34 @@ static uint16_t with_mouse_button(uint16_t buttons, bool pressed) {
     return mouse_aiming && pressed ? buttons | item : buttons;
 }
 
+// A button with something on it doesn't do the other things it's bound to, like looking around with the right stick's click
+static bool has_item(ut::Device device, const Binding& binding) {
+    for (int i = 0; i < 10; i++) {
+        if (!(items_on >> i & 1)) continue;
+        for (const Binding& other : settings.bindings[device][ut::act_extra1 + i]) {
+            if (other == binding) return true;
+        }
+    }
+    return false;
+}
+
 static void poll_input() {
     std::lock_guard lock{ input_mutex };
-    uint16_t buttons = 0;
+    uint32_t buttons = 0;
     float x = 0, y = 0;
 
     Uint32 mouse = SDL_GetMouseState(nullptr, nullptr);
     float turn_x = 0, turn_y = 0;
     // What was pressed to leave the menu isn't for the game, until it's let go
     static bool menu_was_open = false;
-    static uint16_t still_held = 0;
+    static uint32_t still_held = 0;
     if (ut::menu_open()) { // it has the controls then
         menu_was_open = true;
     } else {
         const Uint8* state = SDL_GetKeyboardState(nullptr);
         auto pressed = [&](int action) {
             for (const Binding& binding : settings.bindings[ut::keyboard][action]) {
+                if (items_on != 0 && action < ut::act_extra1 && has_item(ut::keyboard, binding)) continue;
                 if (binding.type == Binding::Key && binding.id >= 0 && binding.id < SDL_NUM_SCANCODES && state[binding.id]) return true;
                 if (binding.type == Binding::Mouse && binding.id >= 1 && binding.id <= 5 && (mouse & SDL_BUTTON(binding.id))) return true;
             }
@@ -529,6 +586,7 @@ static void poll_input() {
             auto strength = [&](int action) {
                 float most = 0;
                 for (const Binding& binding : settings.bindings[ut::controller][action]) {
+                    if (items_on != 0 && action < ut::act_extra1 && has_item(ut::controller, binding)) continue;
                     if (binding.type == Binding::Button && SDL_GameControllerGetButton(pad, (SDL_GameControllerButton)binding.id)) most = 1;
                     if (binding.type != Binding::AxisUp && binding.type != Binding::AxisDown) continue;
                     if (settings.free_camera && action < ut::act_up &&
@@ -569,21 +627,30 @@ static void poll_input() {
             x += in.x;
             y += in.y;
             click |= in.click;
+            turn_x += in.turn;
             mouse_moved(in.mouse_x, in.mouse_y);
         }
     }
     buttons = with_mouse_button(buttons, click);
+
+    // The camera's stick has no camera to turn in first person, so it aims there. The game does that every 50 ms, soon after the
+    // last time it would make Link walk
+    if (settings.free_camera && ut::is_aiming(110)) {
+        x += turn_x;
+        y += turn_y;
+    }
 
     float length = std::sqrt(x * x + y * y);
     if (length > 1.0f) {
         x /= length;
         y /= length;
     }
-    if (ut::is_aiming()) {
+    if (ut::is_aiming(110)) {
         if (settings.aim_invert & ut::invert_x) x = -x;
-        if (settings.aim_invert & ut::invert_y) y = -y;
+        if (!(settings.aim_invert & ut::invert_y)) y = -y; // the game itself looks down when the stick goes up
     }
     ut::set_camera_stick(std::clamp(turn_x, -1.0f, 1.0f), std::clamp(turn_y, -1.0f, 1.0f));
+    item_pressed |= buttons & ~cur_buttons;
     cur_buttons = buttons;
     cur_x = x;
     cur_y = y;
@@ -594,20 +661,56 @@ static bool get_input(int controller, uint16_t* buttons, float* x, float* y) {
         return false;
     }
     std::lock_guard lock{ input_mutex };
-    *buttons = cur_buttons;
+    *buttons = (uint16_t)cur_buttons;
     *x = cur_x;
     *y = cur_y;
     return true;
 }
 
+// Held in the lowest bits: 1 to 9 and 0. From bit 16 what was pressed since the last time.
+namespace host {
+uint32_t take_item_buttons();
+void set_item_buttons(uint32_t used);
+}
+uint32_t host::take_item_buttons() {
+    std::lock_guard lock{ input_mutex };
+    uint32_t result = (cur_buttons >> 16 & 1023) | (item_pressed >> 16 & 1023) << 16;
+    item_pressed = 0;
+    return result;
+}
+void host::set_item_buttons(uint32_t used) {
+    std::lock_guard lock{ input_mutex };
+    items_on = used;
+}
+
+static uintptr_t rumble_start = 0; // counts up with every start and stop
+
+static void send_rumble(bool on) {
+    for (SDL_GameController* pad : controllers) {
+        Uint16 strength = on ? (Uint16)(0x9000 * settings.rumble / 100) : 0;
+        SDL_GameControllerRumble(pad, strength, strength, on ? 1000 : 0);
+    }
+}
+
+// Whenever an area loads the game looks for the Rumble Pak again and tries it out: it starts the motor and stops it right
+// away. The N64's never got to turn, today's controllers buzz. So a start only counts if it's still on a moment later.
 static void set_rumble(int controller, bool on) {
     if (controller != 0) {
         return;
     }
     std::lock_guard lock{ input_mutex };
-    for (SDL_GameController* pad : controllers) {
-        Uint16 strength = on ? (Uint16)(0x9000 * settings.rumble / 100) : 0;
-        SDL_GameControllerRumble(pad, strength, strength, on ? 1000 : 0);
+    uintptr_t start = ++rumble_start;
+    if (!on) {
+        send_rumble(false);
+        return;
+    }
+    auto later = [](Uint32, void* start) -> Uint32 {
+        std::lock_guard lock{ input_mutex };
+        if (rumble_start == (uintptr_t)start) send_rumble(true);
+        return 0;
+    };
+    if (SDL_AddTimer(5, later, (void*)start) == 0) {
+        send_rumble(true);
     }
 }
 
@@ -943,6 +1046,7 @@ int main(int argc, char** argv) {
 
     load_settings();
     ut::hitch_start(config_dir() / "hitches.txt");
+    rando::init(config_dir());
     ap::init(config_dir());
     ut::mods_register();
 

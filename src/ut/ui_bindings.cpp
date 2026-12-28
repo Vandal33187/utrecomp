@@ -72,6 +72,10 @@ static std::string controller_button_to_string(SDL_GameControllerButton button) 
         case SDL_GameControllerButton::SDL_CONTROLLER_BUTTON_DPAD_LEFT: return PF_DPAD_LEFT;
         case SDL_GameControllerButton::SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return PF_DPAD_RIGHT;
         case SDL_GameControllerButton::SDL_CONTROLLER_BUTTON_TOUCHPAD: return PF_SONY_TOUCHPAD;
+        case SDL_GameControllerButton::SDL_CONTROLLER_BUTTON_PADDLE1: return "R4";
+        case SDL_GameControllerButton::SDL_CONTROLLER_BUTTON_PADDLE2: return "L4";
+        case SDL_GameControllerButton::SDL_CONTROLLER_BUTTON_PADDLE3: return "R5";
+        case SDL_GameControllerButton::SDL_CONTROLLER_BUTTON_PADDLE4: return "L5";
         default: return "Button " + std::to_string(button);
     }
 }

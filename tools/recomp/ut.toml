@@ -398,3 +398,112 @@ text = "    { int skip_update(uint8_t*, recomp_context*); if (skip_update(rdram,
 [[patches.hook]]
 func = "func_800DB72C"
 text = "    { int skip_sound(void); if (skip_sound()) return; }"
+
+# ---- Items and equipment on the extra bindings, see dpad.cpp ----
+
+[[patches.hook]]
+func = "ovl_player_actor_80845334"
+text = "    { int dpad_link(uint8_t*, recomp_context*); if (dpad_link(rdram, ctx)) return; }"
+
+[[patches.hook]]
+func = "func_80075954"
+text = "    { int dpad_allowed(uint8_t*, recomp_context*); if (dpad_allowed(rdram, ctx)) return; }"
+
+[[patches.hook]]
+func = "func_8007C490"
+before_vram = 0x8007D3A0
+text = "    { void dpad_draw(uint8_t*, recomp_context*, gpr); recomp_context c = *ctx; dpad_draw(rdram, &c, ctx->r16); }"
+
+[[patches.hook]]
+func = "ovl_kaleido_scope_80818464"
+text = "    { void dpad_item_page(uint8_t*, recomp_context*); recomp_context c = *ctx; dpad_item_page(rdram, &c); }"
+
+[[patches.hook]]
+func = "ovl_kaleido_scope_80818464"
+before_vram = 0x80818D2C
+text = "    { void dpad_frames(uint8_t*, recomp_context*, gpr, gpr); recomp_context c = *ctx; dpad_frames(rdram, &c, ctx->r18, ADD32(ctx->r16, 0x10768)); }"
+
+[[patches.hook]]
+func = "ovl_kaleido_scope_80818464"
+before_vram = 0x80819068
+text = "    { void dpad_labels(uint8_t*, recomp_context*, int); recomp_context c = *ctx; dpad_labels(rdram, &c, 0); }"
+
+[[patches.hook]]
+func = "ovl_kaleido_scope_80816B7C"
+text = "    { void dpad_gear_page(uint8_t*, recomp_context*); recomp_context c = *ctx; dpad_gear_page(rdram, &c); }"
+
+[[patches.hook]]
+func = "ovl_kaleido_scope_80816B7C"
+before_vram = 0x80817E60
+text = "    { void dpad_labels(uint8_t*, recomp_context*, int); recomp_context c = *ctx; dpad_labels(rdram, &c, 1); }"
+
+# ---- "Put Away" without the countdown before it ----
+
+[[patches.hook]]
+func = "ovl_player_actor_80842470"
+before_vram = 0x808428B0
+text = "    { int put_away_now(void); if (put_away_now()) { MEM_B(0x83B, ctx->r16) = 0; ctx->r2 = 0; } }"
+
+# ---- Hearts, rupees and magic, see HudMeter in hud_fade.h ----
+
+[[patches.hook]]
+func = "func_8007C490"
+before_vram = 0x8007C58C
+text = "    { void hud_meter(uint8_t*, int, int); hud_meter(rdram, 0, 0); }"
+
+[[patches.hook]]
+func = "func_8007C490"
+before_vram = 0x8007C5AC
+text = "    { void hud_meter(uint8_t*, int, int); hud_meter(rdram, 0, 1); }"
+
+[[patches.hook]]
+func = "func_8007C490"
+before_vram = 0x8007C6F8
+text = "    { void hud_meter(uint8_t*, int, int); hud_meter(rdram, 2, 1); }"
+
+[[patches.hook]]
+func = "func_8007C490"
+before_vram = 0x8007CE88
+text = "    { void hud_meter(uint8_t*, int, int); hud_meter(rdram, 3, 0); }"
+
+[[patches.hook]]
+func = "func_8007C490"
+before_vram = 0x8007C748
+text = "    { void hud_meter(uint8_t*, int, int); hud_meter(rdram, 1, 0); }"
+
+[[patches.hook]]
+func = "func_8007C490"
+before_vram = 0x8007C750
+text = "    { void hud_meter(uint8_t*, int, int); hud_meter(rdram, 1, 1); }"
+
+# Prints the version in the pause menu and nothing else
+[[patches.hook]]
+func = "func_8005DD40"
+text = "    { int hide_version(void); if (hide_version()) return; }"
+
+# B goes on in text boxes too, see src/ut/text.cpp. What was pressed is in $v1, twice in the first.
+[[patches.hook]]
+func = "func_800E8008"
+before_vram = 0x800E800C
+text = "    { int text_buttons(uint8_t*, const recomp_context*, gpr, int); ctx->r3 = text_buttons(rdram, ctx, ctx->r4, (int)ctx->r3); }"
+
+[[patches.hook]]
+func = "func_800E8008"
+before_vram = 0x800E8080
+text = "    { int text_buttons(uint8_t*, const recomp_context*, gpr, int); ctx->r3 = text_buttons(rdram, ctx, ctx->r16, (int)ctx->r3); }"
+
+[[patches.hook]]
+func = "func_800E80B8"
+before_vram = 0x800E80BC
+text = "    { int text_buttons(uint8_t*, const recomp_context*, gpr, int); ctx->r3 = text_buttons(rdram, ctx, ctx->r4, (int)ctx->r3); }"
+
+# a dying enemy also goes on out of view
+[[patches.hook]]
+func = "Actor_UpdateAll"
+before_vram = 0x8002BBA4
+text = "    { int dying_enemy(uint8_t*, gpr); if (dying_enemy(rdram, ctx->r30)) ctx->r4 |= 0x10; }"
+
+# no gap between the map and its frame
+[[patches.hook]]
+func = "ovl_kaleido_scope_8081AD68"
+text = "    { void ut_map_page(uint8_t*, recomp_context*); ut_map_page(rdram, ctx); }"

@@ -19,9 +19,9 @@ using Clock = std::chrono::steady_clock;
 static std::atomic<float> yaw = 0.0f, pitch = 0.0f; // not used yet, in degrees
 static std::atomic<Clock::rep> last_aimed = 0;
 
-bool ut::is_aiming() {
+bool ut::is_aiming(int within) {
     // the game does this 20 times a second
-    return Clock::now().time_since_epoch() - Clock::duration(last_aimed.load()) < std::chrono::milliseconds(200);
+    return Clock::now().time_since_epoch() - Clock::duration(last_aimed.load()) < std::chrono::milliseconds(within);
 }
 
 void ut::aim(float right, float down) {

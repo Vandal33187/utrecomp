@@ -95,6 +95,7 @@ namespace settings_view {
             { "C Buttons", { I::C_LEFT, I::C_DOWN, I::C_RIGHT, I::C_UP }, false },
             { "D-Pad", { I::DPAD_UP, I::DPAD_DOWN, I::DPAD_LEFT, I::DPAD_RIGHT }, false },
             { "Menus", { I::TOGGLE_MENU, I::ACCEPT_MENU, I::APPLY_MENU }, true },
+            { "Extra Bindings", { I::EXTRA_1, I::EXTRA_2, I::EXTRA_3, I::EXTRA_4, I::EXTRA_5, I::EXTRA_6, I::EXTRA_7, I::EXTRA_8, I::EXTRA_9, I::EXTRA_0 }, false },
         };
         for (const Group& group : groups) {
             Row head = header(group.name);

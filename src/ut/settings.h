@@ -12,6 +12,8 @@ union SDL_Event;
 namespace ut {
     enum Action {
         act_a, act_b, act_z, act_start, act_l, act_r, act_cu, act_cd, act_cl, act_cr, act_du, act_dd, act_dl, act_dr,
+        act_extra1, act_extra2, act_extra3, act_extra4, act_extra5, // for items and equipment
+        act_extra6, act_extra7, act_extra8, act_extra9, act_extra0,
         act_up, act_down, act_left, act_right,
         act_menu, act_accept, act_reset, // in the menus
         num_actions
@@ -41,6 +43,11 @@ namespace ut {
         int camera_invert = invert_none;
         bool background_input = false;
         bool autosave = false;
+        bool put_away_now = false; // offered without waiting
+        bool hold_b_for_text = false;
+        bool show_extra_items = true; // on the HUD
+        bool hide_version = false; // of the hack, in the pause menu
+        int hide_hud = 0; // No, Yes, Auto
         Bindings bindings;
     };
     extern Settings settings;

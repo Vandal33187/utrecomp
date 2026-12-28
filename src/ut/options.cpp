@@ -111,9 +111,23 @@ const std::vector<Option>& ut::general_options() {
                              "a cutscene or a conversation is going on.<br/><br/><b>It writes to the file you're playing</b>, so leave "
                              "this off if you want to choose what gets kept.",
                              &Settings::autosave));
+        out.push_back(toggle("Instant Put Away",
+                             "The A button offers <b>Put Away</b> as soon as it has nothing else to do. Otherwise that takes a second.",
+                             &Settings::put_away_now));
+        out.push_back(toggle("Advance Text with B",
+                             "B goes to the next text box like A does, and holding it goes through them by itself. It stops at questions. Without it, B only finishes the text.",
+                             &Settings::hold_b_for_text));
+        out.push_back(choice("Hide HUD", "Auto fades out in 1 second when you put away what you hold and fades in over 0.5 seconds when you take out any item or weapon, target something, open a D-pad submenu, pause the game or an enemy is within 5 m. The hearts and the magic bar stay while they aren't full, the rupees show while you buy something, and all of it without a sword.",
+                             { "No", "Yes", "Auto" }, [] { return settings.hide_hud; },
+                             [](int i) { set(&Settings::hide_hud, i); }));
+        out.push_back(toggle("Extra Bindings on the HUD",
+                             "Shows what you put on Extra 1 to 0 at the bottom of the screen. Off hides them there, "
+                             "they work without it as well. The game's own D-pad stays.",
+                             &Settings::show_extra_items));
+        out.push_back(toggle("Hide Version Number", "Leaves out the version of Ultimate Trial in the pause menu.", &Settings::hide_version));
         out.push_back(toggle("Analog Camera",
-                             "The right stick turns the camera around Link. Targeting and first person bring back the game's own "
-                             "camera.<br/><br/><b>The right stick doesn't press the C buttons while this is on.</b> C left, down and "
+                             "The right stick turns the camera around Link, and aims in first person. Targeting brings back the "
+                             "game's own camera.<br/><br/><b>The right stick doesn't press the C buttons while this is on.</b> C left, down and "
                              "right are also on Y, B and the right bumper.",
                              &Settings::free_camera));
         out.push_back(slider("Analog Camera Speed", "How fast the right stick turns the camera.", 20, 300, 10, &Settings::camera_speed));
@@ -128,7 +142,7 @@ const std::vector<Option>& ut::general_options() {
         out.push_back(for_controls(choice("Mouse Inversion", "With <b>Invert Y</b>, moving the mouse up looks down.", { "None", "Invert Y" },
                                           [] { return settings.mouse_invert_y ? 1 : 0; },
                                           [](int to) { set(&Settings::mouse_invert_y, to == 1); })));
-        out.push_back(for_controls(invert("Aiming Inversion", "Reverses the stick while aiming or looking around in first person.",
+        out.push_back(for_controls(invert("Aiming Inversion", "What the stick does while aiming or looking around in first person. With <b>None</b>, up looks up. The original game looks down instead, that's <b>Invert Y</b>.",
                                           &Settings::aim_invert)));
         out.push_back(for_controls(slider("Rumble Strength", "How strongly the controller rumbles. <b>0% turns it off.</b>", 0, 100, 5,
                                           &Settings::rumble)));
@@ -269,6 +283,11 @@ void ut::reset_general(bool controls) {
         settings.background_input = fresh.background_input;
     } else {
         settings.autosave = fresh.autosave;
+        settings.put_away_now = fresh.put_away_now;
+        settings.hold_b_for_text = fresh.hold_b_for_text;
+        settings.show_extra_items = fresh.show_extra_items;
+        settings.hide_version = fresh.hide_version;
+        settings.hide_hud = fresh.hide_hud;
         settings.free_camera = fresh.free_camera;
         settings.camera_speed = fresh.camera_speed;
         settings.camera_invert = fresh.camera_invert;

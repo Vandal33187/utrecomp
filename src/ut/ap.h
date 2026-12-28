@@ -38,5 +38,5 @@ namespace ap {
     void give_item(void* recomp_context, uint32_t play, int item, int level);
 
     // messages on screen
-    void notify(const std::string& text, bool keep = true); // keep: also in the list on the Archipelago page
+    void notify(const std::string& text, bool keep = true); // keep: also in the list on the Randomizer page
 }

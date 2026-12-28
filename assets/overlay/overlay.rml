@@ -20,7 +20,7 @@
 						<panel class="config" id="page_3"></panel>
 						<tab class="tab" id="tab_4"><div>Mods</div><div class="tab__indicator"></div></tab>
 						<panel class="config" id="page_4"></panel>
-						<tab class="tab" id="tab_5"><div>Archipelago</div><div class="tab__indicator"></div></tab>
+						<tab class="tab" id="tab_5"><div>Randomizer</div><div class="tab__indicator"></div></tab>
 						<panel class="config" id="page_5"></panel>
 						<tab class="tab" id="tab_6"><div>Debug</div><div class="tab__indicator"></div></tab>
 						<panel class="config" id="page_6"></panel>

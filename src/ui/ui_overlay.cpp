@@ -30,6 +30,7 @@
 #include "../ut/menu.h"
 #include "../ut/mods.h"
 #include "../ut/options.h"
+#include "../ut/randomizer.h"
 #include "../ut/settings.h"
 
 // Each page is a function that makes its markup and one that keeps it up to date, called every frame it's on screen.
@@ -516,35 +517,70 @@ namespace {
         }
     }
 
-    // ---- archipelago ----
+    // ---- randomizer ----
 
     int shown_history = -1;
     std::string shown_status;
+    std::optional<rando::Mode> shown_mode;
 
-    std::string field_rml(const char* id, const char* label, const char* type) {
+    std::string field_rml(const char* id, const char* label, const char* type, const char* act) {
         return std::string("<div class=\"config-debug__select-wrapper\"><div class=\"config-debug__select-label\"><div>") + label +
-               "</div></div><input type=\"" + type + "\" id=\"" + id + "\" act=\"ap_field\"/></div>";
+               "</div></div><input type=\"" + type + "\" id=\"" + id + "\" act=\"" + act + "\"/></div>";
     }
 
-    void build_archipelago() {
-        by_id(page_id(ut::tab_archipelago))
+    std::string choice_rml(const std::string& id, const char* label, const std::vector<const char*>& choices) {
+        std::string out = std::string("<div class=\"config-option\"><label class=\"config-option__title\">") + label +
+                          "</label><div class=\"config-option__list\">";
+        for (size_t i = 0; i < choices.size(); i++) {
+            std::string n = std::to_string(i);
+            out += "<input type=\"radio\" act=\"" + id + "\" name=\"" + id + "\" id=\"" + id + "_" + n + "\" value=\"" + n +
+                   "\"/><label class=\"config-option__tab-label\" for=\"" + id + "_" + n + "\">" + choices[i] + "</label>";
+        }
+        return out + "</div></div>";
+    }
+
+    void choose(const std::string& id, int choice) {
+        syncing = true;
+        by_id(id + "_" + std::to_string(choice))->SetAttribute("checked", "");
+        syncing = false;
+    }
+
+    void build_randomizer() {
+        by_id(page_id(ut::tab_randomizer))
             ->SetInnerRML(
-                "<div class=\"config__form\"><div class=\"config__hz-wrapper\"><div class=\"config__wrapper overlay-list\"><div "
-                "class=\"ap__status\" id=\"ap_status\"></div>" +
-                field_rml("ap_server", "Server", "text") + field_rml("ap_slot", "Player", "text") +
-                field_rml("ap_password", "Password", "password") +
-                "<div class=\"config-option\"><label class=\"config-option__title\">Connect when the game starts</label><div "
-                "class=\"config-option__list\"><input type=\"radio\" name=\"ap_start\" id=\"ap_start_on\" value=\"1\"/><label "
-                "class=\"config-option__tab-label\" for=\"ap_start_on\">On</label><input type=\"radio\" name=\"ap_start\" "
-                "id=\"ap_start_off\" value=\"0\"/><label class=\"config-option__tab-label\" for=\"ap_start_off\">Off</label></div></div>"
-                "<div class=\"ap__buttons\">" +
+                "<div class=\"config__form\"><div class=\"config__hz-wrapper\"><div class=\"config__wrapper overlay-list\">" +
+                choice_rml("rando_mode", "Randomizer", { "Off", "Single player", "Archipelago" }) +
+                "<div class=\"ap__status\" id=\"ap_status\"></div><div id=\"rando_single\">" +
+                field_rml("rando_seed", "Seed", "text", "rando_seed") +
+                choice_rml("rando_fights", "Fight logic", { "Normal", "Hard" }) +
+                "<p class=\"ap__hint\">Normal expects extra hearts before the harder trials, Hard never does.</p>"
+                "<div class=\"ap__buttons\">" + button("primary", "rando_new", "New seed") + "</div></div><div id=\"rando_ap\">" +
+                field_rml("ap_server", "Server", "text", "ap_field") + field_rml("ap_slot", "Player", "text", "ap_field") +
+                field_rml("ap_password", "Password", "password", "ap_field") +
+                choice_rml("ap_start", "Connect when the game starts", { "Off", "On" }) + "<div class=\"ap__buttons\">" +
                 button("primary", "ap_connect", "Connect") + button("error", "ap_disconnect", "Disconnect") +
-                "</div></div><div class=\"config__wrapper ap__history\" id=\"ap_history\"></div></div></div>");
+                "</div></div></div><div class=\"config__wrapper ap__history\" id=\"ap_history\"></div></div></div>");
         ap::Settings now = ap::get_settings();
         set_value(by_id("ap_server"), now.server);
         set_value(by_id("ap_slot"), now.slot);
         set_value(by_id("ap_password"), now.password);
-        by_id(now.connect_at_start ? "ap_start_on" : "ap_start_off")->SetAttribute("checked", "");
+        choose("ap_start", now.connect_at_start ? 1 : 0);
+        // by position the focus would skip the fields, they start further right
+        auto link = [](const char* above, const char* below) {
+            by_id(above)->SetProperty("nav-down", std::string("#") + below);
+            by_id(below)->SetProperty("nav-up", std::string("#") + above);
+        };
+        link("rando_seed", "rando_fights_0");
+        link("rando_fights_0", "rando_new");
+        link("ap_server", "ap_slot");
+        link("ap_slot", "ap_password");
+        link("ap_password", "ap_start_0");
+        link("ap_start_0", "ap_connect");
+        by_id("ap_start_1")->SetProperty("nav-up", "#ap_password");
+        by_id("ap_start_1")->SetProperty("nav-down", "#ap_connect");
+        by_id("rando_fights_1")->SetProperty("nav-up", "#rando_seed");
+        by_id("rando_fights_1")->SetProperty("nav-down", "#rando_new");
+        shown_mode.reset();
     }
 
     void connect() {
@@ -552,21 +588,71 @@ namespace {
         to.server = value_of(by_id("ap_server"));
         to.slot = value_of(by_id("ap_slot"));
         to.password = value_of(by_id("ap_password"));
-        to.connect_at_start = by_id("ap_start_on")->HasAttribute("checked");
+        to.connect_at_start = by_id("ap_start_1")->HasAttribute("checked");
         ap::connect(to);
     }
 
-    void update_archipelago() {
+    void set_mode(int choice) {
+        rando::Settings to = rando::get_settings();
+        to.mode = static_cast<rando::Mode>(choice);
+        rando::set_settings(to);
+        if (to.mode != rando::Mode::Archipelago) {
+            ap::disconnect();
+        }
+    }
+
+    // Digits only, and nothing changes until there are some
+    void set_seed(const std::string& text) {
+        std::string digits;
+        for (char c : text) {
+            if (c >= '0' && c <= '9' && digits.size() < 9) digits += c;
+        }
+        if (!digits.empty()) {
+            rando::Settings to = rando::get_settings();
+            to.seed = static_cast<uint32_t>(std::stoul(digits));
+            rando::set_settings(to);
+        }
+    }
+
+    void update_randomizer() {
+        rando::Settings now = rando::get_settings();
+        bool multiworld = now.mode == rando::Mode::Archipelago;
+        if (shown_mode != now.mode) {
+            shown_mode = now.mode;
+            shown_status.clear();
+            choose("rando_mode", static_cast<int>(now.mode));
+            choose("rando_fights", now.hard_fights ? 1 : 0);
+            by_id("rando_single")->SetProperty("display", now.mode == rando::Mode::Single ? "block" : "none");
+            by_id("rando_ap")->SetProperty("display", multiworld ? "block" : "none");
+            std::string chosen = "#rando_mode_" + std::to_string(static_cast<int>(now.mode));
+            const char* below = multiworld ? "#ap_server" : now.mode == rando::Mode::Single ? "#rando_seed" : "none";
+            for (const char* id : { "rando_mode_0", "rando_mode_1", "rando_mode_2" }) {
+                by_id(id)->SetProperty("nav-down", below);
+            }
+            by_id("rando_seed")->SetProperty("nav-up", chosen);
+            by_id("ap_server")->SetProperty("nav-up", chosen);
+        }
+        if (by_id("rando_seed") != focused()) {
+            set_value(by_id("rando_seed"), std::to_string(now.seed));
+        }
+
         std::string text;
         ap::Status status = ap::get_status(&text);
         bool on = status == ap::Status::Connected || status == ap::Status::Connecting;
+        bool good = status == ap::Status::Connected, bad = status == ap::Status::Refused;
+        // a single player file stays one whatever is chosen here
+        if (!multiworld || rando::get_file().kind == rando::File::Single) {
+            std::string file = rando::status(&good);
+            text = multiworld ? file + " " + text : file;
+            bad = false;
+        }
         std::string key = std::to_string(static_cast<int>(status)) + text;
         if (key != shown_status) {
             shown_status = key;
             Rml::Element* line = by_id("ap_status");
             line->SetInnerRML(rml_escape(text));
-            line->SetClass("good", status == ap::Status::Connected);
-            line->SetClass("bad", status == ap::Status::Refused);
+            line->SetClass("good", good);
+            line->SetClass("bad", bad);
             by_id("ap_connect")->GetFirstChild()->SetInnerRML(on ? "Reconnect" : "Connect");
             by_id("ap_disconnect")->SetProperty("display", on ? "block" : "none");
         }
@@ -718,6 +804,10 @@ namespace {
             connect();
         } else if (act == "ap_disconnect") {
             ap::disconnect();
+        } else if (act == "rando_new") {
+            rando::Settings to = rando::get_settings();
+            to.seed = rando::new_seed();
+            rando::set_settings(to);
         } else if (act == "do_warp") {
             ut::debug_warp(selected("debug_area"), selected("debug_entrance"));
             recompui::close_overlay();
@@ -733,6 +823,14 @@ namespace {
     void changed(const std::string& act, Rml::Element* element) {
         if (act == "option") {
             option_changed(element);
+        } else if (act == "rando_mode" && element->HasAttribute("checked")) {
+            set_mode(std::atoi(value_of(element).c_str()));
+        } else if (act == "rando_seed") {
+            set_seed(value_of(element));
+        } else if (act == "rando_fights" && element->HasAttribute("checked")) {
+            rando::Settings to = rando::get_settings();
+            to.hard_fights = value_of(element) == "1";
+            rando::set_settings(to);
         } else if (act == "debug_area") {
             actions.push_back(fill_entrances);
         } else if (act == "debug_hour") {
@@ -830,6 +928,39 @@ namespace {
         }
     }
 
+    // By position the focus would skip the sliders, they start further right than the choices
+    bool move_row(int by) {
+        Rml::Element* on = focused();
+        if (on == nullptr || on->GetAttribute<Rml::String>("act", "") != "option") {
+            return false;
+        }
+        std::vector<Row>& rows = option_pages[on->GetAttribute<int>("page", 0)].rows;
+        for (int i = on->GetAttribute<int>("row", 0) + by; i >= 0 && i < static_cast<int>(rows.size()); i += by) {
+            Row& row = rows[i];
+            int choice = std::clamp(row.shown.value_or(0), 0, static_cast<int>(row.controls.size()) - 1);
+            if (row.visible && row.controls[choice]->Focus()) {
+                row.root->ScrollIntoView(Rml::ScrollIntoViewOptions(Rml::ScrollAlignment::Nearest));
+                return true;
+            }
+        }
+        if (by < 0) { // the top one
+            if (Rml::Element* back = by_id("configured")) { // over the options of a mod
+                back->Focus();
+                return true;
+            }
+            by_id("tab_" + std::to_string(tabs->GetActiveTab()))->Focus();
+        }
+        return true;
+    }
+
+    // Up and down can end on another choice of the same row, that's no move
+    void stay_if_same_row(Rml::Element* before) {
+        Rml::String name = before != nullptr ? before->GetAttribute<Rml::String>("name", "") : "";
+        if (!name.empty() && focused() != before && focused()->GetAttribute<Rml::String>("name", "") == name) {
+            before->Focus();
+        }
+    }
+
     // the menu keys as the keys RmlUi moves the focus with
     void press(recompui::MenuKey key) {
         using recompui::MenuKey;
@@ -837,8 +968,19 @@ namespace {
         auto send = [&](Rml::Input::KeyIdentifier id) { context->ProcessKeyDown(id, 0); };
         switch (key) {
             case MenuKey::Up: {
+                if (move_row(-1)) {
+                    break;
+                }
                 Rml::Element* before = focused();
+                int page = tabs->GetActiveTab();
                 send(Rml::Input::KI_UP);
+                stay_if_same_row(before);
+                if (on_tab()) { // the page's own, not the one that's straight above
+                    by_id("tab_" + std::to_string(page))->Focus();
+                }
+                if (focused() == before && before != nullptr && before->GetAttribute<int>("input", -1) == 0) {
+                    by_id("device")->Focus();
+                }
                 if (focused() == before && !on_tab() && before != nullptr && before->GetTagName() != "select") {
                     by_id("tab_" + std::to_string(tabs->GetActiveTab()))->Focus();
                 }
@@ -847,8 +989,15 @@ namespace {
             case MenuKey::Down:
                 if (on_tab()) {
                     enter_page();
-                } else {
+                } else if (!move_row(1)) {
+                    Rml::Element* before = focused();
                     send(Rml::Input::KI_DOWN);
+                    stay_if_same_row(before);
+                    // the controls scroll by themselves, which RmlUi doesn't move the focus into
+                    if (focused() == before && before != nullptr &&
+                        (before->GetId() == "device" || before->GetId() == "reset_controls")) {
+                        by_id("binding_0_0")->Focus();
+                    }
                 }
                 break;
             case MenuKey::Left: {
@@ -885,6 +1034,10 @@ namespace {
                 }
                 break;
             default: break;
+        }
+        static const bool trace = getenv("MENU_TRACE") != nullptr;
+        if (Rml::Element* on = trace ? focused() : nullptr) {
+            fprintf(stderr, "menu: page %d, focus %s\n", tabs->GetActiveTab(), on->GetId().c_str());
         }
     }
 
@@ -932,7 +1085,7 @@ static void load_overlay() {
     option_page(ut::tab_sound, ut::sound_options());
     build_controls();
     build_mods();
-    build_archipelago();
+    build_randomizer();
     build_debug();
     for (Rml::EventId id : { Rml::EventId::Click, Rml::EventId::Change, Rml::EventId::Mouseover }) {
         doc->AddEventListener(id, &listener);
@@ -983,7 +1136,7 @@ bool recompui::overlay_event(const SDL_Event& event) {
         if (overlay_open()) {
             close_overlay();
         } else {
-            open_overlay(ut::tab_archipelago);
+            open_overlay(ut::tab_randomizer);
         }
         return true;
     }
@@ -1061,7 +1214,7 @@ void recompui::update_overlay() {
     switch (tabs->GetActiveTab()) {
         case ut::tab_controls: update_controls(); break;
         case ut::tab_mods: update_mods(); break;
-        case ut::tab_archipelago: update_archipelago(); break;
+        case ut::tab_randomizer: update_randomizer(); break;
         case ut::tab_debug: update_debug(); break;
         default: update_options(tabs->GetActiveTab()); break;
     }

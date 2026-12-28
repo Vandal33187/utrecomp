@@ -201,6 +201,19 @@ index ea0c1ac..db4e267 100644
              worldTransformSegmentedAddresses.emplace_back(modelMatrixSegmentedAddressStack[modelMatrixStackSize - 1]);
              worldTransformPhysicalAddresses.emplace_back(physicalAddress);
              worldTransformVertexIndices.emplace_back(workload.drawData.vertexCount());
+diff --git a/src/hle/rt64_state.cpp b/src/hle/rt64_state.cpp
+index 6b0bb31..5d59187 100644
+--- a/src/hle/rt64_state.cpp
++++ b/src/hle/rt64_state.cpp
+@@ -1743,7 +1743,7 @@ namespace RT64 {
+                     colorImageAddressSet.insert(colorImg.address);
+                 }
+ 
+-                if (!fbPair.earlyPresentCandidate()) {
++                if (!workload.earlyPresentCandidate(f)) {
+                     continue;
+                 }
+ 
 diff --git a/src/hle/rt64_transform_group.h b/src/hle/rt64_transform_group.h
 index 5e5774b..d14a4a7 100644
 --- a/src/hle/rt64_transform_group.h
@@ -235,6 +248,56 @@ index 5e5774b..d14a4a7 100644
 +        return group;
 +    }
 +};
+diff --git a/src/hle/rt64_workload.cpp b/src/hle/rt64_workload.cpp
+index 0233311..70a692f 100644
+--- a/src/hle/rt64_workload.cpp
++++ b/src/hle/rt64_workload.cpp
+@@ -280,6 +280,19 @@ namespace RT64 {
+         this->submissionFrame = submissionFrame;
+     }
+ 
++    bool Workload::earlyPresentCandidate(uint32_t fbPairIndex) const {
++        // A color image that was used as temporary output still has it when something small is drawn on top afterwards.
++        // Ultimate Trial does this when pausing, as it draws its version number after the coverage.
++        const uint32_t colorAddress = fbPairs[fbPairIndex].colorImage.address;
++        for (uint32_t f = 0; f <= fbPairIndex; f++) {
++            if ((fbPairs[f].colorImage.address == colorAddress) && !fbPairs[f].earlyPresentCandidate()) {
++                return false;
++            }
++        }
++
++        return true;
++    }
++
+     bool Workload::addFramebufferPair(uint32_t colorAddress, uint8_t colorFmt, uint8_t colorSiz, uint16_t colorWidth, uint32_t depthAddress) {
+         uint32_t fbPairIndex;
+         bool addedPair = false;
+diff --git a/src/hle/rt64_workload.h b/src/hle/rt64_workload.h
+index cd64c98..55db985 100644
+--- a/src/hle/rt64_workload.h
++++ b/src/hle/rt64_workload.h
+@@ -245,6 +245,7 @@ namespace RT64 {
+         void nextDrawDataRanges();
+         void begin(uint64_t submissionFrame);
+         bool addFramebufferPair(uint32_t colorAddress, uint8_t colorFmt, uint8_t colorSiz, uint16_t colorWidth, uint32_t depthAddress);
++        bool earlyPresentCandidate(uint32_t fbPairIndex) const;
+         int currentFramebufferPairIndex() const;
+     };
+ };
+\ No newline at end of file
+diff --git a/src/hle/rt64_workload_queue.cpp b/src/hle/rt64_workload_queue.cpp
+index 5b0b726..ad49d66 100644
+--- a/src/hle/rt64_workload_queue.cpp
++++ b/src/hle/rt64_workload_queue.cpp
+@@ -909,7 +909,7 @@ namespace RT64 {
+                     colorSet.clear();
+                     for (int32_t f = workload.fbPairCount - 1; f >= 0; f--) {
+                         const FramebufferPair &fbPair = workload.fbPairs[f];
+-                        bool interpolationCandidate = fbPair.earlyPresentCandidate();
++                        bool interpolationCandidate = workload.earlyPresentCandidate(f);
+                         if (fbPair.drawColorRect.isEmpty()) {
+                             continue;
+                         }
 diff --git a/src/metal/rt64_metal.cpp b/src/metal/rt64_metal.cpp
 index 0d88e46..54679d6 100644
 --- a/src/metal/rt64_metal.cpp

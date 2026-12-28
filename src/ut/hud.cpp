@@ -5,7 +5,9 @@
 #include <cstdint>
 #include <vector>
 
+#include "settings.h"
 #include "recomp.h"
+#include "hud_fade.h"
 
 #define F3DEX_GBI_2
 #include "rt64_extended_gbi.h"
@@ -52,17 +54,49 @@ Side side_of(int left, int top, int right, int bottom) {
     return x >= 140 && top < 58 && bottom < 70 ? Side::Right : Side::None; // B and A
 }
 
+
+// Keep Interface_Draw running for timers and game state. Only discard its overlay.
+static bool hide_game_hud(uint8_t* rdram, gpr play) {
+    const int mode = ut::settings.hide_hud;
+    if (mode != 2) return mode == 1;
+    constexpr gpr equipment = (gpr)(int32_t)0x80149E18u;
+    if ((MEM_HU(0, equipment) & 7) == 0) return false;
+    const gpr player = MEM_W(0x1C40, play);
+    if (player == 0) return false;
+    constexpr HudLayout layout = { 0x1C40, 0x668, 0x124, 0x134, 0x1093C };
+    if (hud_needed(rdram, play, layout)) return false;
+    constexpr gpr submenu = (gpr)(int32_t)0x8010B338u; // the D-pad's, with the swords, shields, tunics and boots
+    if (MEM_BU(0, submenu) != 0) return false;
+    if (MEM_B(0x158, player) > 0) return false; // Player.itemAction, any item or weapon that's out
+    const unsigned held = MEM_BU(0x156, player); // Player.heldItemId
+    return held < 0x3E || held > 0x40;
+}
+
 uint32_t begin_at = 0;
+gpr begin_play = 0;
 } // namespace
 
 extern "C" void ut_hud_begin(uint8_t* rdram, gpr play) {
     begin_at = (uint32_t)MEM_W(overlay_cursor, (gpr)MEM_W(0, play));
+    begin_play = play;
+}
+
+extern "C" void hud_meter(uint8_t* rdram, int which, int end) {
+    mark_hud_meter(which, (uint32_t)MEM_W(overlay_cursor, (gpr)MEM_W(0, begin_play)), end);
 }
 
 extern "C" void ut_hud_end(uint8_t* rdram, gpr play) {
     static int next = 0;
     gpr context = MEM_W(0, play);
     uint32_t end = (uint32_t)MEM_W(overlay_cursor, context);
+    static HudFade fade;
+    const bool automatic = ut::settings.hide_hud == 2, hide = hide_game_hud(rdram, play);
+    update_hud_meters(rdram, automatic, hide, (gpr)(int32_t)0x80149DBEu,
+                      hud_spending(rdram, play, 0xFE88, 0x103D8, (gpr)(int32_t)0x80149DC4u));
+    if (begin_at && end > begin_at && !fade_hud(rdram, begin_at, end, fade.update(automatic, hide))) {
+        MEM_W(overlay_cursor, context) = (int32_t)begin_at;
+        return;
+    }
     if (begin_at == 0 || end <= begin_at || end - begin_at > 0x4000) {
         return;
     }

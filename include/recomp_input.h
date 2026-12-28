@@ -27,6 +27,18 @@ namespace recomp {
     DEFINE_INPUT(DPAD_LEFT, act_dl, "D-Pad Left") \
     DEFINE_INPUT(DPAD_RIGHT, act_dr, "D-Pad Right")
 
+#define DEFINE_EXTRA_INPUTS()                   \
+    DEFINE_INPUT(EXTRA_1, act_extra1, "Extra 1") \
+    DEFINE_INPUT(EXTRA_2, act_extra2, "Extra 2") \
+    DEFINE_INPUT(EXTRA_3, act_extra3, "Extra 3") \
+    DEFINE_INPUT(EXTRA_4, act_extra4, "Extra 4") \
+    DEFINE_INPUT(EXTRA_5, act_extra5, "Extra 5") \
+    DEFINE_INPUT(EXTRA_6, act_extra6, "Extra 6") \
+    DEFINE_INPUT(EXTRA_7, act_extra7, "Extra 7") \
+    DEFINE_INPUT(EXTRA_8, act_extra8, "Extra 8") \
+    DEFINE_INPUT(EXTRA_9, act_extra9, "Extra 9") \
+    DEFINE_INPUT(EXTRA_0, act_extra0, "Extra 0")
+
 #define DEFINE_N64_AXIS_INPUTS()                \
     DEFINE_INPUT(Y_AXIS_POS, act_up, "Up")      \
     DEFINE_INPUT(Y_AXIS_NEG, act_down, "Down")  \
@@ -42,7 +54,8 @@ namespace recomp {
     DEFINE_N64_BUTTON_INPUTS() \
     DEFINE_DPAD_INPUTS()       \
     DEFINE_N64_AXIS_INPUTS()   \
-    DEFINE_RECOMP_UI_INPUTS()
+    DEFINE_RECOMP_UI_INPUTS() \
+    DEFINE_EXTRA_INPUTS()
 
 // Enum containing every recomp input.
 #define DEFINE_INPUT(name, value, readable) name,

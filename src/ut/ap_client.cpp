@@ -41,6 +41,7 @@ using socket_t = int;
 #include "json/json.hpp"
 
 #include "ap.h"
+#include "randomizer.h"
 #include "settings.h"
 
 namespace {
@@ -631,7 +632,8 @@ void ap::init(const std::filesystem::path& config_dir) {
             rest = comma == std::string::npos ? "" : rest.substr(comma + 1);
         }
         connect(settings);
-    } else if (s.settings.connect_at_start && !s.settings.slot.empty()) {
+    } else if (s.settings.connect_at_start && !s.settings.slot.empty() &&
+               rando::get_settings().mode == rando::Mode::Archipelago) {
         connect(s.settings);
     }
 }
