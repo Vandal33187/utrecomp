@@ -9,6 +9,16 @@ A native PC port of the Ocarina of Time ROM hack *Ultimate Trial* 1.2.3, made by
 
 Building, controls, menus and mods are described in [BUILDING_UT.md](BUILDING_UT.md).
 
+## Other ports in progress
+
+Ports of these Ocarina of Time ROM hacks are works in progress and not released yet:
+
+* *The Sealed Palace* (WIP)
+* *Demon's Quest* by thinedave and Aegiker (WIP)
+* *Nimpize Adventure* by Ostrealava02 (WIP)
+* *Master of Time Revisited* by Don Camilo and Syeo (WIP)
+* *Zelda 64: Dawn & Dusk* by Captain Seedy-Eye, 64DD version by LuigiBlood (WIP)
+
 ## Credits of The Missing Link: Recompiled
 
 These match the credits at the end of the game.
