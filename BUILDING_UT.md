@@ -34,13 +34,11 @@ next to the saves in `~/.local/share/UTRecompiled/`.
 | Start | Enter | Start |
 | C up, down, left, right | Arrow keys | Right stick; B is C down, Y is C left, RB is C right |
 | D-pad | I K J L | D-pad |
-| Item buttons L4 R4 L5 R5 | 5 6 7 8 | the buttons on the back |
-| Item buttons L3 R3 | 9 0 | stick clicks |
+| Extra 1 to 0 | 1 2 3 4 5 6 7 8 9 0 | not set |
 
-The item buttons hold six more items: on the item page of the pause menu, press one on an item to put it there, and the same
-one again to take it off. A button with an item on it doesn't do anything else, so the right stick's click looks around only
-while it has no item. Steam doesn't pass on the buttons on the back: in Steam's controller layout for the game, set L4, R4, L5
-and R5 to the keys 5, 6, 7 and 8.
+Extra 1 to 0 hold ten more items or pieces of equipment: on the item or equipment page of the pause menu, press one on an item
+to put it there, and the same one again to take it off. Any controller button can be set for them on the Controls page. Steam
+doesn't pass on the buttons on the back: in Steam's controller layout for the game, set those to the keys 1 to 0.
 
 ## Menus
 
