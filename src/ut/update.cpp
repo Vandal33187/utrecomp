@@ -1,5 +1,4 @@
-// Is there a newer version? There are no finished builds to download, so what counts are the changes on GitHub since the one this
-// was built from. Only that change's number is sent. Without a network, or for a change GitHub doesn't know, nothing is shown.
+// Is there a newer version? What counts are the changes on GitHub since the one this was built from. Only that change's number is sent. Without a network, or for a change GitHub doesn't know, nothing is shown.
 
 #include "update.h"
 

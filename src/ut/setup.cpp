@@ -12,6 +12,11 @@
 #include "librecomp/game.hpp"
 #include "miniz.h"
 #include "nfd.h"
+#ifdef _WIN32
+#define NFD_TEXT(text) L##text
+#else
+#define NFD_TEXT(text) text
+#endif
 
 #include "settings.h"
 
@@ -132,7 +137,7 @@ std::vector<Bytes> unzip(const Bytes& zip) {
     for (mz_uint i = 0; i < mz_zip_reader_get_num_files(&archive) && out.size() < 8; i++) {
         mz_zip_archive_file_stat stat;
         if (!mz_zip_reader_file_stat(&archive, i, &stat) || stat.m_is_directory || stat.m_uncomp_size > largest) continue;
-        std::string kind = fs::path(stat.m_filename).extension().string();
+        std::string kind = ut::utf8(fs::path(stat.m_filename).extension());
         std::transform(kind.begin(), kind.end(), kind.begin(), [](unsigned char c) { return (char)tolower(c); });
         if (kind != ".bps" && kind != ".z64" && kind != ".n64" && kind != ".v64") continue;
         Bytes data(stat.m_uncomp_size);
@@ -262,7 +267,7 @@ void ut::setup_look_in(const fs::path& folder) {
     std::error_code error;
     int looked = 0;
     for (fs::directory_iterator i{ folder, error }, end; !error && i != end && looked < 16; i.increment(error)) {
-        std::string kind = i->path().extension().string();
+        std::string kind = ut::utf8(i->path().extension());
         std::transform(kind.begin(), kind.end(), kind.begin(), [](unsigned char c) { return (char)tolower(c); });
         std::error_code ignored;
         if ((kind != ".bps" && kind != ".z64" && kind != ".n64" && kind != ".v64") || !i->is_regular_file(ignored)) continue;
@@ -276,7 +281,7 @@ void ut::setup_look_in(const fs::path& folder) {
 
 void ut::setup_choose_file() {
     nfdnchar_t* path = nullptr;
-    const nfdnfilteritem_t filter[] = { { "ROM or patch", "z64,n64,v64,bps,zip" } };
+    const nfdnfilteritem_t filter[] = { { NFD_TEXT("ROM or patch"), NFD_TEXT("z64,n64,v64,bps,zip") } };
     nfdresult_t result = NFD_OpenDialogN(&path, filter, 1, nullptr);
     if (result == NFD_ERROR) {
         return say("The file window can't be opened here. Put the ROM and the patch next to the program and start it again.", true);

@@ -219,6 +219,10 @@ ut::RT64Context::RT64Context(uint8_t* rdram, ultramodern::renderer::WindowHandle
             break;
     }
 
+#ifdef UT_UNSIGNED_DXIL
+    app->userConfig.graphicsAPI = RT64::UserConfiguration::GraphicsAPI::Vulkan; // D3D12 doesn't take shaders that aren't signed
+#endif
+
     // Set up the RT64 application.
     recompui::set_render_hooks();
     uint32_t thread_id = 0;

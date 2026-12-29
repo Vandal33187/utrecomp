@@ -56,5 +56,7 @@ What was wrong and what changed. Newest first.
 |---|---|---|
 | The death scene takes long | New option Short Death, on by default: the fade starts about a second after the last hit. Fairies still help | new |
 | The bank and the loan shark | Removed | new |
+| Everybody had to build the game | Ready-made versions for Windows and Linux, without anything from the ROM | new |
+| The game had to be put into Steam by hand | The launcher has "Add to Steam" | new |
 | No word about newer versions | The launcher looks for changes on GitHub and shows "Update Available". New setting Check for Updates, on at first | new |
 | Sleeping in the Stellar Rest Chamber | Removed. The beds at the far end are "Too bright", those by the entrance "Too noisy" | new |

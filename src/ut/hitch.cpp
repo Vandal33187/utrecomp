@@ -128,7 +128,11 @@ void ut::hitch_start(const std::filesystem::path& file) {
     if (running) return;
     std::error_code error;
     bool big = std::filesystem::file_size(file, error) > max_size && !error;
-    out = fopen(file.string().c_str(), big ? "w" : "a");
+#ifdef _WIN32
+    out = _wfopen(file.c_str(), big ? L"w" : L"a");
+#else
+    out = fopen(file.c_str(), big ? "w" : "a");
+#endif
     if (out == nullptr) return;
     fprintf(out, "--- started\n");
     fflush(out);

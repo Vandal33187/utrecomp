@@ -23,6 +23,25 @@ The menus need their files next to the program, the build links `assets` there. 
 
 An already patched ROM works too, without the second argument.
 
+## Building for Windows
+
+There is no build on Windows itself yet, it's made on Linux with clang-cl and Microsoft's libraries from
+[xwin](https://github.com/Jake-Shadle/xwin). `BUILDING.md` has the steps for The Missing Link, they are the same here except for:
+
+- `-DRT64_HOST_DXC="LD_LIBRARY_PATH=$DXC/lib/x64;$DXC/bin/x64/dxc-linux"`, and `-DLLVM_BIN=/usr/bin -DLLD_BIN=/usr/bin`
+- SDL2 (the VC package of its releases, with a link `include/SDL2` to `include`) as `-DSDL2_DIR=<folder>/cmake`, and its `lib/x64`
+  as `/libpath:` in `CMAKE_EXE_LINKER_FLAGS`
+- OpenSSL 3 for Windows as `OPENSSL_INCLUDE_DIR`, `OPENSSL_SSL_LIBRARY` and `OPENSSL_CRYPTO_LIBRARY`
+- some header names that Windows doesn't care about the case of need links, `ShellScalingAPI.h` and `Shlobj.h`
+
+`SDL2.dll`, `libssl-3-x64.dll`, `libcrypto-3-x64.dll`, `vcruntime140.dll`, `dxcompiler.dll` and `dxil.dll` go next to the program. A
+version built this way always uses Vulkan. It writes `log.txt` next to the saves, in `%APPDATA%\UTRecompiled`.
+
+## Released versions
+
+They have the recompiled code, but nothing from the ROM: pictures, models, sounds and texts come from the player's own.
+`tools/release/linux.sh` links the Linux one so that it also starts on older systems (glibc 2.38), `tools/release/start.sh` goes with it.
+
 ## First start
 
 Started without a ROM, the game shows a launcher in the manner of Zelda 64: Recompiled. **Select ROM** takes Ocarina of Time
@@ -33,6 +52,8 @@ to the program or behind its name on the command line. This is only needed once,
 
 With newer changes on GitHub than the version was built from, the launcher shows **Update Available** (`src/ut/update.cpp`,
 setting **Check for Updates**).
+**Add to Steam** puts the game into the library of the Steam account used last (`src/ut/steam.cpp`). Steam shows it after a restart, and
+the list from before is kept as `shortcuts.vdf.before-ultimate-trial`.
 It's in `src/ut/setup.cpp` (files and patching), `src/ui/ui_launcher.cpp` and `assets/launcher.rml`.
 
 ## Controls

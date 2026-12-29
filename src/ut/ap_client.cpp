@@ -203,6 +203,9 @@ private:
         if (ctx == nullptr) throw std::runtime_error("can't start TLS");
         SSL_CTX_set_min_proto_version(ctx, TLS1_2_VERSION);
         SSL_CTX_set_default_verify_paths(ctx);
+#ifdef _WIN32
+        SSL_CTX_load_verify_store(ctx, "org.openssl.winstore://"); // Windows keeps the certificates in a store of its own
+#endif
         SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, nullptr);
         ssl = SSL_new(ctx);
         SSL_set_tlsext_host_name(ssl, host.c_str());

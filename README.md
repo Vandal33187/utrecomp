@@ -8,6 +8,9 @@ Richie and the Ultimate Trial team, made by static recompilation with
 [The Missing Link: Recompiled](https://github.com/Zelllll/tmlrecomp), which is a fork of
 [Zelda 64: Recompiled](https://github.com/Zelda64Recomp/Zelda64Recomp).
 
+**Download:** ready-made versions for Windows and Linux are on the [releases page](https://github.com/Vandal33187/utrecomp/releases).
+Unpack one, start `UTRecompiled.exe` (Windows) or `start.sh` (Linux), and give the launcher your ROM and the patch.
+
 **No game data is included. You need your own Ocarina of Time (NTSC 1.0) ROM and the hack's patch to build or play.**
 
 Building, controls, menus and mods are described in [BUILDING_UT.md](BUILDING_UT.md), and what was fixed or changed is in the

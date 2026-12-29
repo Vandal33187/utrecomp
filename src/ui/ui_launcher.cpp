@@ -8,6 +8,7 @@
 #include "../ut/menu.h"
 #include "../ut/settings.h"
 #include "../ut/setup.h"
+#include "../ut/steam.h"
 #include "../ut/update.h"
 #include "recomp_ui.h"
 #include "ui_assets.h"
@@ -55,6 +56,7 @@ namespace {
         out.push_back({ "Settings", "", false, [] { recompui::open_overlay(ut::tab_general); } });
         out.push_back({ "Mods", "", false, [] { recompui::open_overlay(ut::tab_mods); } });
         out.push_back({ "Instruction Booklet", "", false, recompui::open_booklet });
+        if (ut::steam_can_add()) out.push_back({ "Add to Steam", "", false, ut::steam_add });
         if (int changes = ut::settings.update_check ? ut::newer_changes() : 0; changes > 0) {
             out.push_back({ "Update Available", std::to_string(changes) + (changes == 1 ? " change" : " changes") + " on GitHub, opens the page", false,
                             [] { ut::post(ut::open_project_page); } });
@@ -161,9 +163,11 @@ void recompui::update_launcher() {
         if (files != last_files || shown_items.empty()) {
             chosen = !setup.ready && setup.rom && !setup.patch ? 1 : 0;
         } else { // something else is new in the list
+            bool there = false;
             for (size_t i = 0; i < items.size(); i++) {
-                if (items[i].label == was) chosen = static_cast<int>(i);
+                if (items[i].label == was) chosen = static_cast<int>(i), there = true;
             }
+            if (!there && chosen > 0) chosen--; // not on to Exit, which is what follows
         }
         last_files = files;
         shown_items = rml;

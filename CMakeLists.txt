@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
+# Static C++ runtime on Windows, as freetype.lib is built
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 project(UTRecompiled LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 17)
@@ -9,9 +12,19 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 cmake_policy(SET CMP0135 NEW)
 
+if (WIN32)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR")
+    add_compile_definitions(NOMINMAX)
+    list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/lib/") # FindFreetype.cmake
+    add_compile_definitions(__PRFCHWINTRIN_H) # RT64's SDL makes a function that newer clangs have built in
+endif()
+
 set(RT64_STATIC TRUE)
 set(RT64_SDL_WINDOW_VULKAN TRUE)
-add_compile_definitions(HLSL_CPU RT64_SDL_WINDOW_VULKAN)
+add_compile_definitions(HLSL_CPU)
+if (NOT WIN32)
+    add_compile_definitions(RT64_SDL_WINDOW_VULKAN)
+endif()
 add_subdirectory(lib/rt64 ${CMAKE_BINARY_DIR}/rt64)
 target_include_directories(rt64 PRIVATE ${CMAKE_BINARY_DIR}/rt64/src)
 # the bundled ImGui trips a warning that newer clangs treat as an error
@@ -43,7 +56,11 @@ add_subdirectory(lib/RmlUi)
 # its headers count on others bringing in cstdint
 foreach(target rmlui_core rmlui_debugger)
     if(TARGET ${target})
-        target_compile_options(${target} PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-include$<SEMICOLON>cstdint>)
+        if (MSVC)
+            target_compile_options(${target} PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/FIcstdint>)
+        else()
+            target_compile_options(${target} PUBLIC $<$<COMPILE_LANGUAGE:CXX>:-include$<SEMICOLON>cstdint>)
+        endif()
     endif()
 endforeach()
 
@@ -55,7 +72,7 @@ add_executable(UTRecompiled ${ADDON_SOURCES} src/ut/main.cpp src/ut/render.cpp s
     src/ut/menu.cpp src/ut/options.cpp src/ut/ui_bindings.cpp src/ut/features.cpp src/ut/hud.cpp src/ut/skip.cpp src/ut/text.cpp src/ut/enemies.cpp src/ut/dpad.cpp src/ut/hitch.cpp src/ut/debug.cpp src/ut/link_model.cpp src/ut/link_voice.cpp src/ut/stamina.cpp
     src/ut/extras.cpp
     src/ut/talk.cpp
-    src/ut/update.cpp
+    src/ut/steam.cpp src/ut/update.cpp
     src/ut/visor.cpp
     src/ut/darkness.cpp
     src/ut/objects.cpp
@@ -110,6 +127,16 @@ find_package(OpenSSL REQUIRED)
 target_link_libraries(UTRecompiled PRIVATE RecompiledFuncs librecomp ultramodern rt64 nfd RmlUi::Core SDL2::SDL2 Threads::Threads
     OpenSSL::SSL OpenSSL::Crypto
     ${CMAKE_DL_LIBS})
+
+if (WIN32)
+    target_link_libraries(UTRecompiled PRIVATE winmm.lib ws2_32.lib crypt32.lib)
+    set_source_files_properties(src/ut/bed.cpp src/ut/extras.cpp src/ut/features.cpp src/ut/visor.cpp
+        PROPERTIES COMPILE_OPTIONS "/FI${CMAKE_SOURCE_DIR}/src/ut/windows_names.h")
+    if (CMAKE_CROSSCOMPILING)
+        target_compile_definitions(UTRecompiled PRIVATE UT_UNSIGNED_DXIL) # only the shader compiler for Windows signs them
+    endif()
+    set_target_properties(UTRecompiled PROPERTIES LINK_FLAGS_RELEASE "/SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup")
+endif()
 
 # For DXC
 set(DXC_COMMON_OPTS "-I${PROJECT_SOURCE_DIR}/src")

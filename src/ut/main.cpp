@@ -15,7 +15,13 @@
 #include <string>
 #include <vector>
 
-#ifndef _WIN32
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <timeapi.h>
+#else
 #include <execinfo.h>
 #include <unistd.h>
 #endif
@@ -28,6 +34,9 @@
 #include "ultramodern/config.hpp"
 #define SDL_MAIN_HANDLED
 #include "SDL2/SDL.h"
+#ifdef _WIN32
+#include "SDL2/SDL_syswm.h"
+#endif
 
 #include "ap.h"
 #include "menu.h"
@@ -131,7 +140,7 @@ static fs::path config_dir() {
         return dir;
     }
     char* pref = SDL_GetPrefPath("", "UTRecompiled");
-    fs::path path = pref != nullptr ? fs::path{ pref } : fs::current_path();
+    fs::path path = pref != nullptr ? fs::path{ reinterpret_cast<const char8_t*>(pref) } : fs::current_path();
     SDL_free(pref);
     return path;
 }
@@ -151,7 +160,7 @@ void ut::write_file(const fs::path& path, const std::string& text) {
         fs::rename(fresh, path, error);
     }
     if (!file || error) {
-        fprintf(stderr, "couldn't write %s\n", path.string().c_str());
+        fprintf(stderr, "couldn't write %s\n", ut::utf8(path).c_str());
         fs::remove(fresh, error);
     }
 }
@@ -864,7 +873,7 @@ static void update_gfx(void*) {
             case SDL_QUIT: ut::quit(); break;
             case SDL_DROPFILE:
                 if (ut::launcher_open()) {
-                    ut::setup_add(event.drop.file);
+                    ut::setup_add(reinterpret_cast<const char8_t*>(event.drop.file));
                 }
                 SDL_free(event.drop.file);
                 break;
@@ -971,7 +980,14 @@ static ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callba
         exit_error("Failed to create window: %s", SDL_GetError());
     }
     apply_window_mode();
+#ifdef _WIN32
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    if (!SDL_GetWindowWMInfo(window, &info)) exit_error("Failed to get the window: %s", SDL_GetError());
+    return { info.info.win.window, GetCurrentThreadId() };
+#else
     return window;
+#endif
 }
 
 // ---- game ----
@@ -1030,8 +1046,8 @@ static void crash_handler(int sig) {
 #endif
 
 int main(int argc, char** argv) {
-    setvbuf(stdout, nullptr, _IOLBF, 0);
 #ifndef _WIN32
+    setvbuf(stdout, nullptr, _IOLBF, 0);
     for (int sig : { SIGSEGV, SIGBUS, SIGILL, SIGABRT, SIGFPE }) {
         signal(sig, crash_handler);
     }
@@ -1043,6 +1059,12 @@ int main(int argc, char** argv) {
     recomp::Version::from_string("0.1.0", version);
 
     fs::create_directories(config_dir());
+#ifdef _WIN32
+    // there's no console to write to
+    if (_wfreopen((config_dir() / "log.txt").c_str(), L"w", stderr) != nullptr) setvbuf(stderr, nullptr, _IONBF, 0);
+    timeBeginPeriod(1); // otherwise waiting takes up to 16 ms longer
+    SDL_setenv("SDL_AUDIODRIVER", "wasapi", 1); // directsound has trouble with the queue
+#endif
     recomp::register_config_path(config_dir());
 
     SDL_InitSubSystem(SDL_INIT_AUDIO);

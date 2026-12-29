@@ -69,6 +69,10 @@ namespace ut {
     void change_graphics(const std::function<void(ultramodern::renderer::GraphicsConfig&)>& change);
     void quit();
     std::filesystem::path config_folder(); // the settings and saves
+    inline std::string utf8(const std::filesystem::path& path) { // path.string() fails on Windows for names it has no letters for
+        std::u8string text = path.u8string();
+        return { text.begin(), text.end() };
+    }
     std::u8string& rom_id(); // what the runtime calls the game
 
     // from any thread

@@ -6,6 +6,13 @@
 
 #include <SDL.h>
 #include <nfd.h>
+#ifdef _WIN32
+#define NFD_TEXT(text) L##text
+#define FILE_URL std::string() // a folder opens as it is
+#else
+#define NFD_TEXT(text) text
+#define FILE_URL std::string("file://")
+#endif
 
 #include "addon.h"
 #include "ap.h"
@@ -75,7 +82,7 @@ void add_mods() {
             std::filesystem::copy_file(from, part, std::filesystem::copy_options::overwrite_existing, problem);
             if (!problem) std::filesystem::last_write_time(part, std::filesystem::last_write_time(from), problem);
             if (!problem) std::filesystem::rename(part, to, problem);
-            if (problem) fprintf(stderr, "couldn't add the mod %s: %s\n", from.filename().string().c_str(), problem.message().c_str());
+            if (problem) fprintf(stderr, "couldn't add the mod %s: %s\n", ut::utf8(from.filename()).c_str(), problem.message().c_str());
         }
     }
 }
@@ -296,7 +303,7 @@ void ut::mods_rescan() {
 
 void ut::mods_add() {
     nfdnchar_t* path = nullptr;
-    const nfdnfilteritem_t filter[] = { { "Mods", "nrm,rtz" } };
+    const nfdnfilteritem_t filter[] = { { NFD_TEXT("Mods"), NFD_TEXT("nrm,rtz") } };
     if (NFD_OpenDialogN(&path, filter, 1, nullptr) != NFD_OKAY) {
         return;
     }
@@ -316,9 +323,9 @@ void ut::mods_add() {
 }
 
 void ut::mods_open_folder() {
-    std::string url = "file://" + std::filesystem::absolute(mods::get_mods_directory()).string();
+    std::string url = FILE_URL + ut::utf8(std::filesystem::absolute(mods::get_mods_directory()));
     if (SDL_OpenURL(url.c_str()) != 0) {
-        ap::notify("The folder is " + mods::get_mods_directory().string(), false);
+        ap::notify("The folder is " + ut::utf8(mods::get_mods_directory()), false);
     }
 }
 
