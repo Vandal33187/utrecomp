@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <filesystem>
 #include <memory>
 
 #include "common/rt64_user_configuration.h"
@@ -17,6 +18,17 @@ namespace ut {
     void reset_aim();
 
     // frames put on screen, for UT_FPS
+    // what's on in the mod Gameplay Extras (assets/gameplay_extras.rtz), set by mods_refresh()
+    inline std::atomic<bool> move_aim = false, stamina_on = false, dodge_on = false, hearts_on = false, short_death_on = false, bank_on = false, loans_on = false, sleep_on = false, info_on = false;
+    inline std::atomic<int> hearts_lost = 1, hearts_kept = 3; // for each death, at least
+    inline std::atomic<bool> pinwheel_on = false; // the mod in assets/endless_pinwheel.rtz
+    bool walks_aiming(int within); // aim.cpp: the left stick is for walking in first person now
+    void aim_walk(float x, float y); // the left stick then, up is positive
+    void name_matrix(uint32_t address, uint32_t id, bool jumped, int limb = 0); // smooth.cpp; limb is the one of Link it hangs on
+    void hearts_init(const std::filesystem::path& folder); // hearts.cpp
+    void hearts_mix(int16_t* samples, size_t count, uint32_t rate);
+    void link_drawn(bool on); // the matrices from here on are Link's
+    void link_drawn_limb(int limb, const float* matrix);
     inline std::atomic<int> shown_frames = 0;
     inline std::atomic<int> named_matrices = 0, snapped_matrices = 0, camera_cuts = 0;
     class RT64Context final : public ultramodern::renderer::RendererContext {

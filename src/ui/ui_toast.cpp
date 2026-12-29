@@ -43,6 +43,28 @@ namespace {
         bool cover = false;
         std::string prompt;
     } skip;
+    struct {
+        std::mutex mutex;
+        std::string text;
+        clock::time_point renewed;
+    } info;
+    Rml::Element* info_box = nullptr;
+    std::string shown_info;
+
+    // returns true while there's something to show
+    bool update_info(clock::time_point now) {
+        std::string text;
+        {
+            std::lock_guard lock{ info.mutex };
+            if (now - info.renewed < std::chrono::milliseconds(500)) text = info.text;
+        }
+        if (text != shown_info) {
+            shown_info = text;
+            info_box->SetInnerRML(recompui::rml_escape(text));
+        }
+        return !text.empty();
+    }
+
     Rml::Element* skip_cover = nullptr;
     Rml::Element* skip_prompt = nullptr;
     std::string shown_prompt;
@@ -79,9 +101,16 @@ void recompui::show_skip(bool cover, const std::string& prompt) {
     skip.prompt = prompt;
 }
 
+void recompui::show_info(const std::string& text) {
+    std::lock_guard lock{ info.mutex };
+    info.text = text;
+    info.renewed = clock::now();
+}
+
 void recompui::init_toast() {
     layer = load_layer(tml::get_asset_path("toast.rml"), false, false);
     box = layer->document->GetElementById("toasts");
+    info_box = layer->document->GetElementById("info");
     skip_cover = layer->document->GetElementById("skip-cover");
     skip_prompt = layer->document->GetElementById("skip-prompt");
     skip_cover->SetProperty("opacity", "0");
@@ -113,7 +142,8 @@ void recompui::update_toast() {
         toasts.pop_front();
     }
     bool skipping = update_skip(now);
-    set_layer_shown(layer, !toasts.empty() || skipping);
+    bool informing = update_info(now);
+    set_layer_shown(layer, !toasts.empty() || skipping || informing);
 
     for (Toast& toast : toasts) {
         float elapsed = std::chrono::duration<float>(now - toast.shown_at).count();

@@ -499,5 +499,6 @@ extern "C" void ut_ap_frame(uint8_t* memory, recomp_context* ctx) {
 }
 
 int ap::item_count() { return num_items; }
+bool ap::plays_file() { return rdram != nullptr && is_ap_file(); }
 const ap::ItemInfo& ap::item_info(int item) { return item_table[item]; }
 void ap::give_item(void* ctx, uint32_t play, int item, int level) { give((recomp_context*)ctx, play, item, level); }

@@ -9,6 +9,8 @@
 #include "recomp.h"
 #include "hud_fade.h"
 
+namespace game { bool hearts_shown(); } // hearts.cpp
+
 #define F3DEX_GBI_2
 #include "rt64_extended_gbi.h"
 
@@ -64,7 +66,7 @@ static bool hide_game_hud(uint8_t* rdram, gpr play) {
     const gpr player = MEM_W(0x1C40, play);
     if (player == 0) return false;
     constexpr HudLayout layout = { 0x1C40, 0x668, 0x124, 0x134, 0x1093C };
-    if (hud_needed(rdram, play, layout)) return false;
+    if (hud_needed(rdram, play, layout) || game::hearts_shown()) return false;
     constexpr gpr submenu = (gpr)(int32_t)0x8010B338u; // the D-pad's, with the swords, shields, tunics and boots
     if (MEM_BU(0, submenu) != 0) return false;
     if (MEM_B(0x158, player) > 0) return false; // Player.itemAction, any item or weapon that's out
@@ -93,6 +95,7 @@ extern "C" void ut_hud_end(uint8_t* rdram, gpr play) {
     const bool automatic = ut::settings.hide_hud == 2, hide = hide_game_hud(rdram, play);
     update_hud_meters(rdram, automatic, hide, (gpr)(int32_t)0x80149DBEu,
                       hud_spending(rdram, play, 0xFE88, 0x103D8, (gpr)(int32_t)0x80149DC4u));
+    const uint32_t magic_from = hud_meters[meter_magic].start, magic_to = hud_meters[meter_magic].end; // fading forgets them
     if (begin_at && end > begin_at && !fade_hud(rdram, begin_at, end, fade.update(automatic, hide))) {
         MEM_W(overlay_cursor, context) = (int32_t)begin_at;
         return;
@@ -144,6 +147,12 @@ extern "C" void ut_hud_end(uint8_t* rdram, gpr play) {
         }
     };
 
+    // The end of the long magic bar is so far to the right that it wouldn't count as the left side by its place
+    auto side_at = [&](uint32_t a, uint32_t w0, uint32_t w1) {
+        if (a >= magic_from && a < magic_to) return Side::Left;
+        return side_of((w1 >> 14) & 0x3FF, (w1 >> 2) & 0x3FF, (w0 >> 14) & 0x3FF, (w0 >> 2) & 0x3FF);
+    };
+
     GfxCommand enable[1];
     gEXEnable(&enable[0]);
     out.put(enable);
@@ -154,7 +163,7 @@ extern "C" void ut_hud_end(uint8_t* rdram, gpr play) {
         uint32_t w0 = (uint32_t)MEM_W(0, at(a)), w1 = (uint32_t)MEM_W(4, at(a));
         switch (w0 >> 24) {
             case 0xE4: case 0xE5: { // texture rectangle, with two more commands
-                align_rects(side_of((w1 >> 14) & 0x3FF, (w1 >> 2) & 0x3FF, (w0 >> 14) & 0x3FF, (w0 >> 2) & 0x3FF));
+                align_rects(side_at(a, w0, w1));
                 out.put(w0, w1);
                 for (int i = 0; i < 2 && a + 8 < end; i++) {
                     a += 8;
@@ -163,7 +172,7 @@ extern "C" void ut_hud_end(uint8_t* rdram, gpr play) {
                 continue;
             }
             case 0xF6: // filled rectangle
-                align_rects(side_of((w1 >> 14) & 0x3FF, (w1 >> 2) & 0x3FF, (w0 >> 14) & 0x3FF, (w0 >> 2) & 0x3FF));
+                align_rects(side_at(a, w0, w1));
                 break;
             case 0xED: // the scissor around the action button isn't needed, and would stay where it was
                 continue;

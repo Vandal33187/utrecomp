@@ -64,6 +64,8 @@ namespace recompui {
                      const std::string& cancel_label, std::function<void()> on_confirm);
     void init_toast();
     void show_toast(const std::string& text);
+    // tiny text in the corner, gone when it isn't renewed
+    void show_info(const std::string& text);
     void update_toast();
     // A black screen while a cutscene is skipped, and the question before it. From any thread.
     void show_skip(bool cover, const std::string& prompt);

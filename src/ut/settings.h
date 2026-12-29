@@ -43,10 +43,13 @@ namespace ut {
         int camera_invert = invert_none;
         bool background_input = false;
         bool autosave = false;
+        bool launcher = false; // at every start, not only until the ROM is there
         bool put_away_now = false; // offered without waiting
         bool hold_b_for_text = false;
         bool show_extra_items = true; // on the HUD
+        int dpad = 0; // 0 the game's own, 1 items, 2 items and the game's own menus when held
         bool hide_version = false; // of the hack, in the pause menu
+        bool plain_text = false; // no changing colors in text with the Rainbow Tunic on
         int hide_hud = 0; // No, Yes, Auto
         Bindings bindings;
     };
@@ -64,6 +67,8 @@ namespace ut {
     void write_file(const std::filesystem::path& path, const std::string& text); // whole or not at all
     void change_graphics(const std::function<void(ultramodern::renderer::GraphicsConfig&)>& change);
     void quit();
+    std::filesystem::path config_folder(); // the settings and saves
+    std::u8string& rom_id(); // what the runtime calls the game
 
     // from any thread
     void game_started(uint8_t* rdram);

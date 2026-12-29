@@ -38,5 +38,6 @@ namespace ap {
     void give_item(void* recomp_context, uint32_t play, int item, int level);
 
     // messages on screen
+    bool plays_file(); // the randomizer has a say in the file that's played
     void notify(const std::string& text, bool keep = true); // keep: also in the list on the Randomizer page
 }

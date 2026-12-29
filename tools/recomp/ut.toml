@@ -142,12 +142,12 @@ text = "    { void ut_ap_shop_end(uint8_t*); ut_ap_shop_end(rdram); }"
 [[patches.hook]]
 func = "func_8002BE4C"
 before_vram = 0x8002C01C
-text = "    { void ut_smooth_actor_begin(uint8_t*, gpr); ut_smooth_actor_begin(rdram, ctx->r16); }"
+text = "    { void ut_smooth_actor_begin(uint8_t*, gpr); ut_smooth_actor_begin(rdram, ctx->r16); void ut_object_begin(uint8_t*, uint32_t, uint32_t); ut_object_begin(rdram, (uint32_t)ctx->r17, (uint32_t)ctx->r16); }"
 
 [[patches.hook]]
 func = "func_8002BE4C"
 before_vram = 0x8002C024
-text = "    { void ut_smooth_actor_shadow(void); ut_smooth_actor_shadow(); }"
+text = "    { void ut_object_end(uint8_t*, uint32_t, uint32_t); ut_object_end(rdram, (uint32_t)ctx->r17, (uint32_t)ctx->r16); void ut_stamina_draw(uint8_t*, uint32_t, uint32_t); ut_stamina_draw(rdram, (uint32_t)ctx->r17, (uint32_t)ctx->r16); void ut_extras_draw(uint8_t*, const recomp_context*, uint32_t, uint32_t); ut_extras_draw(rdram, ctx, (uint32_t)ctx->r17, (uint32_t)ctx->r16); void ut_smooth_actor_shadow(void); ut_smooth_actor_shadow(); }"
 
 [[patches.hook]]
 func = "func_8002BE4C"
@@ -384,6 +384,13 @@ text = "    { void ut_hud_end(uint8_t*, gpr); ut_hud_end(rdram, ctx->r16); }"
 func = "func_8002C6D4"
 text = "    { int ut_in_view(uint8_t*, recomp_context*); ctx->r2 = ut_in_view(rdram, ctx); return; }"
 
+# The stronghold's hall is drawn in pieces, chosen by where the camera is: a black panel (3) stood in for the balcony when
+# seen from afar, and others were missing. That's for the N64's speed and the game's own camera. All but the panel are
+# drawn here, as the game does in its other state.
+[[patches.hook]]
+func = "func_80089780"
+text = "    { ctx->r2 = (ctx->r4 & 0xFF) != 3; return; }"
+
 [[patches.hook]]
 func = "func_8002776C"
 before_vram = 0x80027818
@@ -400,6 +407,10 @@ func = "func_800DB72C"
 text = "    { int skip_sound(void); if (skip_sound()) return; }"
 
 # ---- Items and equipment on the extra bindings, see dpad.cpp ----
+
+[[patches.hook]]
+func = "func_80079668"
+text = "    { int dpad_magic(uint8_t*, recomp_context*); if (dpad_magic(rdram, ctx)) return; }"
 
 [[patches.hook]]
 func = "ovl_player_actor_80845334"
@@ -476,10 +487,37 @@ func = "func_8007C490"
 before_vram = 0x8007C750
 text = "    { void hud_meter(uint8_t*, int, int); hud_meter(rdram, 1, 1); }"
 
+# The hack's own D-pad with its menus, see the setting in dpad.cpp
+[[patches.hook]]
+func = "func_8007C490"
+before_vram = 0x8007E08C
+text = "    { int dpad_own_menu(uint8_t*, recomp_context*, gpr, int); recomp_context c = *ctx; if (dpad_own_menu(rdram, &c, ctx->r16, 0)) { ctx->r5 = MEM_W(0, ctx->r16); goto L_8008022C; } }"
+
+[[patches.hook]]
+func = "func_8007C490"
+before_vram = 0x8008022C
+text = "    { int dpad_own_menu(uint8_t*, recomp_context*, gpr, int); dpad_own_menu(rdram, ctx, ctx->r16, 1); }"
+
 # Prints the version in the pause menu and nothing else
 [[patches.hook]]
 func = "func_8005DD40"
 text = "    { int hide_version(void); if (hide_version()) return; }"
+
+# Text with the Rainbow Tunic on: the colors in text boxes (twice) and in the pause menu, by the tunic that was just read
+[[patches.hook]]
+func = "func_800E8B34"
+before_vram = 0x800E8D40
+text = "    { int text_tunic(int); ctx->r2 = text_tunic((int)ctx->r2); }"
+
+[[patches.hook]]
+func = "func_800E98F8"
+before_vram = 0x800E99A0
+text = "    { int text_tunic(int); ctx->r3 = text_tunic((int)ctx->r3); }"
+
+[[patches.hook]]
+func = "func_8005DBEC"
+before_vram = 0x8005DC74
+text = "    { int text_tunic(int); ctx->r2 = text_tunic((int)ctx->r2); }"
 
 # B goes on in text boxes too, see src/ut/text.cpp. What was pressed is in $v1, twice in the first.
 [[patches.hook]]
@@ -503,7 +541,267 @@ func = "Actor_UpdateAll"
 before_vram = 0x8002BBA4
 text = "    { int dying_enemy(uint8_t*, gpr); if (dying_enemy(rdram, ctx->r30)) ctx->r4 |= 0x10; }"
 
+# the lost souls' fire in the tomb moved five times as fast as every other poe's (100 a frame, the others 20)
+[[patches.instruction]]
+func = "ovl_En_PoeSoul_80B97D60"
+vram = 0x80B97DDC
+value = 0x24020014 # addiu $v0, $zero, 20
+
+# magic stays full where the hearts do, see src/ut/magic.cpp
+[[patches.hook]]
+func = "ovl_player_actor_80844228"
+before_vram = 0x808445F4
+text = "    { void ut_magic_full(uint8_t*); ut_magic_full(rdram); }"
+
+# the boomerang doesn't protect a Zol from other hits, see src/ut/zol.cpp
+[[patches.hook]]
+func = "ovl_En_Zol_80B8D108"
+before_vram = 0x80B8D138
+text = "    { int ut_zol_open(uint8_t*, gpr); if (ctx->r3 == ctx->r18 && ut_zol_open(rdram, ctx->r4)) ctx->r3 = 0; }"
+
+[[patches.hook]]
+func = "ovl_En_Zol_80B8D108"
+before_vram = 0x80B8D2A0
+text = "    { void ut_zol_hurt(uint8_t*, gpr); ut_zol_hurt(rdram, ctx->r16); }"
+
+[[patches.hook]]
+func = "ovl_En_Zol_80B8D108"
+before_vram = 0x80B8D390
+text = "    { void ut_zol_split(uint8_t*, gpr, gpr); ut_zol_split(rdram, ctx->r16, ctx->r2); }"
+
+# the short way back after a death, see src/ut/game_over.cpp
+[[patches.hook]]
+func = "func_800EFFF8"
+text = "    { void ut_game_over(uint8_t*, uint32_t); ut_game_over(rdram, (uint32_t)ctx->r4); }"
+
+# how Link died, see src/ut/link_model.cpp
+[[patches.hook]]
+func = "func_80079044"
+before_vram = 0x80079110
+text = "    { void ut_link_health(uint8_t*, int, int); ut_link_health(rdram, (int32_t)ctx->r16, (int16_t)ctx->r5); }"
+
+# Sounds given the place in the world instead of the one on screen (0xE4), so they came from anywhere: a Wizzrobe running,
+# a Zol, a Miniblin (0x6855, 0x3838)
+[[patches.instruction]]
+func = "ovl_En_Wiz_80B9162C"
+vram = 0x80B91664
+value = 0x260400E4 # addiu $a0, $s0, 0xE4
+
+[[patches.instruction]]
+func = "ovl_En_Wiz_80B916EC"
+vram = 0x80B9172C
+value = 0x260400E4 # addiu $a0, $s0, 0xE4
+
+[[patches.instruction]]
+func = "ovl_En_Zol_80B8C5F8"
+vram = 0x80B8C62C
+value = 0x260400E4 # addiu $a0, $s0, 0xE4
+
+[[patches.instruction]]
+func = "ovl_En_Miniblin_80BD4DEC"
+vram = 0x80BD4E24
+value = 0x260500E4 # addiu $a1, $s0, 0xE4
+
+[[patches.instruction]]
+func = "ovl_En_Miniblin_80BD50A0"
+vram = 0x80BD50E4
+value = 0x260500E4 # addiu $a1, $s0, 0xE4
+
+# a Wizzrobe's fire and ice on floors in several layers, see src/ut/wizrobe.cpp
+[[patches.hook]]
+func = "ovl_En_Wiz_Fire_80B942EC"
+text = "    { void ut_floor_magic(uint8_t*, gpr, int); ut_floor_magic(rdram, ctx->r5, 1); }"
+
+[[patches.hook]]
+func = "ovl_En_Wiz_Fire_80B942EC"
+before_vram = 0x80B94714
+text = "    { void ut_floor_magic(uint8_t*, gpr, int); ut_floor_magic(rdram, ctx->r18, 0); }"
+
+[[patches.hook]]
+func = "ovl_En_Wiz_Fire_80B940B0"
+text = "    { void ut_floor_magic(uint8_t*, gpr, int); ut_floor_magic(rdram, ctx->r5, 1); }"
+
+[[patches.hook]]
+func = "ovl_En_Wiz_Fire_80B940B0"
+before_vram = 0x80B942A8
+text = "    { void ut_floor_magic(uint8_t*, gpr, int); ut_floor_magic(rdram, ctx->r17, 0); }"
+
 # no gap between the map and its frame
 [[patches.hook]]
 func = "ovl_kaleido_scope_8081AD68"
 text = "    { void ut_map_page(uint8_t*, recomp_context*); ut_map_page(rdram, ctx); }"
+
+# no falling through the stairs of the fabric shop, see src/ut/debug.cpp
+[[patches.hook]]
+func = "ovl_player_actor_80842BC8"
+before_vram = 0x80842CD8
+text = "    { void ut_exit_floor(uint8_t*, uint32_t, uint32_t); ut_exit_floor(rdram, (uint32_t)ctx->r18, (uint32_t)ctx->r16); }"
+
+# ---- Someone else in place of Link, see src/ut/link_model.cpp ----
+
+[[patches.hook]]
+func = "func_80083410"
+before_vram = 0x8008360C
+text = "    { void ut_link_begin(uint8_t*, uint32_t, uint32_t); ut_link_begin(rdram, (uint32_t)ctx->r23, (uint32_t)ctx->r17); }"
+
+[[patches.hook]]
+func = "func_80093848"
+before_vram = 0x800939E0
+text = "    { void ut_link_limb(uint8_t*, uint32_t, uint32_t); ut_link_limb(rdram, 1, (uint32_t)ctx->r29 + 0x54); }"
+
+[[patches.hook]]
+func = "func_80093580"
+before_vram = 0x80093698
+text = "    { void ut_link_limb(uint8_t*, uint32_t, uint32_t); ut_link_limb(rdram, (uint32_t)ctx->r18, (uint32_t)ctx->r29 + 0x50); }"
+
+# what comes after is skipped as if it was first person
+[[patches.hook]]
+func = "func_80083410"
+before_vram = 0x8008361C
+text = "    { int ut_link_end(uint8_t*, recomp_context*); if (ut_link_end(rdram, ctx)) ctx->r2 = ctx->r18; }"
+
+# walking in first person, see src/ut/aim.cpp
+[[patches.hook]]
+func = "ovl_player_actor_808464C4"
+before_vram = 0x80846574
+text = "    { void ut_aim_move(uint8_t*, gpr); ut_aim_move(rdram, ctx->r16); }"
+
+# the voice and steps of who's drawn in place of Link, see src/ut/link_voice.cpp
+[[patches.hook]]
+func = "ovl_player_actor_8082D83C"
+text = "    { int ut_link_voice(uint8_t*, recomp_context*, gpr, uint32_t); if (ut_link_voice(rdram, ctx, ctx->r4, (uint32_t)ctx->r5)) return; }"
+
+[[patches.hook]]
+func = "ovl_player_actor_8082D924"
+text = "    { int ut_link_step(uint8_t*, gpr); if (ut_link_step(rdram, ctx->r4)) return; }"
+
+# ---- Stamina and running faster, see src/ut/stamina.cpp ----
+
+[[patches.hook]]
+func = "ovl_player_actor_808357B8"
+text = "    { int ut_stamina_empty(uint8_t*, gpr); if (ut_stamina_empty(rdram, ctx->r4)) { ctx->r2 = 0; return; } }"
+
+[[patches.hook]]
+func = "ovl_player_actor_80836C6C"
+text = "    { int ut_stamina_empty(uint8_t*, gpr); if (ut_stamina_empty(rdram, ctx->r4)) { ctx->r2 = 0; return; } }"
+
+[[patches.hook]]
+func = "ovl_player_actor_80836AE0"
+text = "    { int ut_stamina_empty(uint8_t*, gpr); if (ut_stamina_empty(rdram, ctx->r4)) { ctx->r2 = 0; return; } }"
+
+[[patches.hook]]
+func = "ovl_player_actor_80832940"
+text = "    { void ut_stamina_swing(uint8_t*, gpr, int); ut_stamina_swing(rdram, ctx->r5, (int)ctx->r6); }"
+
+[[patches.hook]]
+func = "ovl_player_actor_80836A64"
+text = "    { void ut_stamina_roll(uint8_t*, gpr); ut_stamina_roll(rdram, ctx->r4); }"
+
+[[patches.hook]]
+func = "ovl_player_actor_80836B30"
+text = "    { void ut_stamina_hop(uint8_t*, gpr); ut_stamina_hop(rdram, ctx->r4); }"
+
+[[patches.hook]]
+func = "ovl_player_actor_80833924"
+text = "    { void ut_stamina_jump(uint8_t*, gpr, uint32_t); ut_stamina_jump(rdram, ctx->r4, (uint32_t)MEM_W(0x10, ctx->r29)); }"
+
+[[patches.hook]]
+func = "ovl_player_actor_80833380"
+before_vram = 0x80833618
+text = "    { void ut_stamina_hit(uint8_t*, gpr); ut_stamina_hit(rdram, ctx->r16); }"
+
+[[patches.hook]]
+func = "ovl_player_actor_80845334"
+before_vram = 0x80845338
+text = "    { void ut_stamina_update(uint8_t*, gpr, gpr); ut_stamina_update(rdram, ctx->r4, ctx->r5); void ut_extras_update(uint8_t*, const recomp_context*, gpr, gpr); ut_extras_update(rdram, ctx, ctx->r4, ctx->r5); }"
+
+[[patches.hook]]
+func = "ovl_player_actor_80832010"
+before_vram = 0x8083217C
+text = "    { float ut_run_speed(uint8_t*, gpr); ctx->f2.fl *= ut_run_speed(rdram, ctx->r17); }"
+
+# ---- The gameplay mods, see src/ut/extras.cpp, bank.cpp and pinwheel.cpp ----
+
+[[patches.hook]]
+func = "ovl_player_actor_808315A8"
+before_vram = 0x808316D8
+text = "    { void ut_hearts_death(uint8_t*); ut_hearts_death(rdram); }"
+
+[[patches.hook]]
+func = "ovl_En_Ms_80A93DD4"
+before_vram = 0x80A93E98
+text = "    { int ut_hearts_price(uint8_t*, int, int); ctx->r3 = ut_hearts_price(rdram, (int)ctx->r3, 0); }"
+
+[[patches.hook]]
+func = "ovl_En_Ms_80A93EF0"
+before_vram = 0x80A93F40
+text = "    { int ut_hearts_price(uint8_t*, int, int); ctx->r4 = ut_hearts_price(rdram, (int)ctx->r4, 1); }"
+
+[[patches.hook]]
+func = "ovl_player_actor_80830F38"
+text = "    { int ut_pinwheel_use(uint8_t*, const recomp_context*, gpr, int); if (ut_pinwheel_use(rdram, ctx, ctx->r5, (int)ctx->r6)) return; }"
+
+[[patches.hook]]
+func = "func_800EC088"
+before_vram = 0x800EC190
+text = "    { void ut_bank_text(uint8_t*, uint32_t); ut_bank_text(rdram, (uint32_t)ctx->r16); }"
+
+# The blur of the title screen lasts as long at any frame rate, see src/ut/smooth.cpp
+[[patches.hook]]
+func = "func_800B151C"
+text = "    { uint32_t ut_blur(uint8_t*, uint32_t); ctx->r6 = ut_blur(rdram, (uint32_t)ctx->r6); }"
+
+# The game's own aspect ratio option switches ours, see src/ut/aspect.cpp
+[[patches.hook]]
+func = "func_8009B858"
+text = "    { void ut_aspect_option(uint8_t*, int, int); static int inside; if (!inside) { inside = 1; func_8009B858(rdram, ctx); inside = 0; ut_aspect_option(rdram, 0, 0); return; } }"
+
+[[patches.hook]]
+func = "ovl_kaleido_scope_8081D89C"
+text = "    { void ut_aspect_option(uint8_t*, int, int); static int inside; if (!inside) { inside = 1; ut_aspect_option(rdram, 1, 0); ovl_kaleido_scope_8081D89C(rdram, ctx); inside = 0; ut_aspect_option(rdram, 0, 1); return; } }"
+
+[[patches.hook]]
+func = "ovl_file_choose_80809260"
+text = "    { void ut_aspect_option(uint8_t*, int, int); static int inside; if (!inside) { inside = 1; ut_aspect_option(rdram, 1, 0); ovl_file_choose_80809260(rdram, ctx); inside = 0; ut_aspect_option(rdram, 0, 1); return; } }"
+
+[[patches.hook]]
+func = "ovl_file_choose_808098B4"
+text = "    { void ut_aspect_option(uint8_t*, int, int); static int inside; if (!inside) { inside = 1; ut_aspect_option(rdram, 1, 0); ovl_file_choose_808098B4(rdram, ctx); inside = 0; ut_aspect_option(rdram, 0, 0); return; } }"
+
+[[patches.hook]]
+func = "ovl_kaleido_scope_8081D89C"
+before_vram = 0x8081E184
+text = "    { gpr ut_aspect_label(uint8_t*, gpr); ctx->r5 = ut_aspect_label(rdram, ctx->r5); }"
+
+[[patches.hook]]
+func = "ovl_file_choose_808098B4"
+before_vram = 0x8080A2B8
+text = "    { gpr ut_aspect_label(uint8_t*, gpr); ctx->r4 = ut_aspect_label(rdram, ctx->r4); }"
+
+# The warning at the start and the logo behind the languages keep their shape on a wide screen, see src/ut/aspect.cpp
+[[patches.hook]]
+func = "ovl_title_808002FC"
+before_vram = 0x80800324
+text = "    { void ut_start_picture(uint8_t*, gpr, int); ut_start_picture(rdram, ctx->r16, 1); }"
+
+[[patches.hook]]
+func = "ovl_title_808002FC"
+before_vram = 0x80800334
+text = "    { void ut_start_picture(uint8_t*, gpr, int); ut_start_picture(rdram, ctx->r16, 0); }"
+
+[[patches.hook]]
+func = "ovl_title_8080069C"
+before_vram = 0x808006D8
+text = "    { void ut_start_picture(uint8_t*, gpr, int); ut_start_picture(rdram, ctx->r17, 1); }"
+
+[[patches.hook]]
+func = "ovl_title_8080069C"
+before_vram = 0x808007A4
+text = "    { void ut_start_picture(uint8_t*, gpr, int); ut_start_picture(rdram, ctx->r17, 0); }"
+
+# The Rainbow Tunic's changing colors went by what the player wears, which only changes when the pause menu closes. The
+# picture on the equipment page gets the tunic that was picked, like the other two do.
+[[patches.hook]]
+func = "func_80083410"
+before_vram = 0x80083590
+text = "    ctx->r5 = MEM_W(0x6C, ctx->r29);"

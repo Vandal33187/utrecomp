@@ -35,7 +35,9 @@
 #include "mods.h"
 #include "hitch.h"
 #include "settings.h"
+#include "setup.h"
 #include "ut.h"
+#include "link_model.h"
 #include "recomp.h"
 #include "librecomp/game.hpp"
 #include "librecomp/overlays.hpp"
@@ -134,6 +136,9 @@ static fs::path config_dir() {
     return path;
 }
 
+std::filesystem::path ut::config_folder() { return config_dir(); }
+std::u8string& ut::rom_id() { return game_id; }
+
 // Through another file, so there's always a whole one if the power goes or the disk is full
 void ut::write_file(const fs::path& path, const std::string& text) {
     fs::path fresh = path;
@@ -168,10 +173,13 @@ static void save_settings() {
     j["camera_invert"] = settings.camera_invert;
     j["background_input"] = settings.background_input;
     j["autosave"] = settings.autosave;
+    j["launcher"] = settings.launcher;
     j["put_away_now"] = settings.put_away_now;
     j["hold_b_for_text"] = settings.hold_b_for_text;
     j["show_extra_items"] = settings.show_extra_items;
     j["hide_version"] = settings.hide_version;
+    j["dpad"] = settings.dpad;
+    j["plain_text"] = settings.plain_text;
     j["hide_hud"] = settings.hide_hud;
     for (int d = 0; d < ut::num_devices; d++) {
         for (int a = 0; a < ut::num_actions; a++) {
@@ -229,10 +237,13 @@ static void load_settings() {
             settings.camera_invert = j.value("camera_invert", settings.camera_invert) & 3;
             settings.background_input = j.value("background_input", settings.background_input);
             settings.autosave = j.value("autosave", settings.autosave);
+            settings.launcher = j.value("launcher", settings.launcher);
             settings.put_away_now = j.value("put_away_now", settings.put_away_now);
             settings.hold_b_for_text = j.value("hold_b_for_text", settings.hold_b_for_text);
             settings.show_extra_items = j.value("show_extra_items", settings.show_extra_items);
             settings.hide_version = j.value("hide_version", settings.hide_version);
+            settings.dpad = std::clamp(j.value("dpad", settings.dpad), 0, 2);
+            settings.plain_text = j.value("plain_text", settings.plain_text);
             settings.hide_hud = j.value("hide_hud", 0);
             if (settings.hide_hud < 0 || settings.hide_hud > 2) settings.hide_hud = 0;
             for (int d = 0; j.contains("bindings") && d < ut::num_devices; d++) {
@@ -291,6 +302,9 @@ template <typename... Ts> static void exit_error(const char* str, Ts... args) {
 }
 
 void queue_samples(int16_t* audio_data, size_t sample_count) {
+    ut::hearts_mix(audio_data, sample_count, sample_rate);
+    ut::link_voice_mix(audio_data, sample_count, sample_rate);
+
     // Buffer for holding the output of swapping the audio channels. This is reused across
     // calls to reduce runtime allocations.
     static std::vector<float> swap_buffer;
@@ -635,6 +649,10 @@ static void poll_input() {
 
     // The camera's stick has no camera to turn in first person, so it aims there. The game does that every 50 ms, soon after the
     // last time it would make Link walk
+    if (ut::walks_aiming(110)) {
+        ut::aim_walk(x, y);
+        x = y = 0.0f;
+    }
     if (settings.free_camera && ut::is_aiming(110)) {
         x += turn_x;
         y += turn_y;
@@ -826,7 +844,7 @@ static void update_gfx(void*) {
         started = false; // and again without them
         ut::game_started(nullptr);
     }
-    if (!started && blanks == 5) {
+    if (!started && blanks == 5 && !ut::launcher_open()) {
         started = true;
         load_script();
         recomp::start_game(game_id);
@@ -842,6 +860,12 @@ static void update_gfx(void*) {
         switch (event.type) {
             case SDL_MOUSEMOTION: mouse_moved(event.motion.xrel, event.motion.yrel); break;
             case SDL_QUIT: ut::quit(); break;
+            case SDL_DROPFILE:
+                if (ut::launcher_open()) {
+                    ut::setup_add(event.drop.file);
+                }
+                SDL_free(event.drop.file);
+                break;
             case SDL_CONTROLLERSENSORUPDATE: gyro_moved(event.csensor); break;
             case SDL_KEYDOWN:
                 if (event.key.repeat) {
@@ -894,32 +918,30 @@ static void update_gfx(void*) {
     }
 }
 
-static fs::path rom_argument;
+static std::vector<fs::path> file_arguments;
 
-// Asks for the ROM until there's a good one. It's copied next to the saves, so this happens once.
-static bool find_rom() {
-    if (!rom_argument.empty()) {
-        if (recomp::select_rom(rom_argument, game_id) != recomp::RomValidationError::Good) {
-            message_box("That isn't the Ultimate Trial 1.2.3 ROM. It has to be the OoT NTSC 1.0 ROM with the official "
-                        "ultimate_trial_v1.2.3_n64.bps patch applied, tools/prepare_ut.py makes it.");
-            return false;
+// The ROM is copied next to the saves, so this is only needed once. Without it the launcher asks for it.
+static void find_rom() {
+    ut::setup_check();
+    if (!file_arguments.empty()) { // a ROM, with the patch if it isn't patched yet
+        if (file_arguments.size() > 1 || recomp::select_rom(file_arguments[0], game_id) != recomp::RomValidationError::Good) {
+            for (const fs::path& file : file_arguments) {
+                ut::setup_add(file);
+            }
+        } else {
+            recomp::check_all_stored_roms();
+            ut::setup_check();
         }
-        recomp::check_all_stored_roms();
     }
-    while (!recomp::is_rom_valid(game_id)) {
-        nfdnchar_t* path = nullptr;
-        if (NFD_OpenDialogN(&path, nullptr, 0, nullptr) != NFD_OKAY) {
-            message_box("Ultimate Trial needs its ROM to run.");
-            return false;
+    if (!ut::setup_state().ready) {
+        if (char* folder = SDL_GetBasePath()) {
+            ut::setup_look_in(folder);
+            SDL_free(folder);
         }
-        recomp::RomValidationError error = recomp::select_rom(path, game_id);
-        NFD_FreePathN(path);
-        if (error != recomp::RomValidationError::Good) {
-            message_box("That isn't the Ultimate Trial 1.2.3 ROM.");
-        }
-        recomp::check_all_stored_roms();
     }
-    return true;
+    // scripted runs go straight to the game
+    ut::set_launcher(!ut::setup_state().ready ||
+                     (settings.launcher && (getenv("UT_INPUT") == nullptr || getenv("UT_LAUNCHER") != nullptr)));
 }
 
 static ultramodern::gfx_callbacks_t::gfx_data_t create_gfx() {
@@ -929,9 +951,7 @@ static ultramodern::gfx_callbacks_t::gfx_data_t create_gfx() {
         exit_error("Failed to initialize SDL2: %s", SDL_GetError());
     }
     NFD_Init();
-    if (!find_rom()) {
-        std::_Exit(EXIT_FAILURE);
-    }
+    find_rom();
     return {};
 }
 
@@ -1014,8 +1034,8 @@ int main(int argc, char** argv) {
         signal(sig, crash_handler);
     }
 #endif
-    if (argc > 1) {
-        rom_argument = argv[1];
+    for (int i = 1; i < argc; i++) {
+        file_arguments.push_back(argv[i]);
     }
     recomp::Version version{};
     recomp::Version::from_string("0.1.0", version);
@@ -1048,6 +1068,7 @@ int main(int argc, char** argv) {
     ut::hitch_start(config_dir() / "hitches.txt");
     rando::init(config_dir());
     ap::init(config_dir());
+    ut::hearts_init(config_dir());
     ut::mods_register();
 
     recomp::start(version, {}, { .get_rsp_microcode = get_rsp_microcode },

@@ -48,8 +48,23 @@ foreach(target rmlui_core rmlui_debugger)
 endforeach()
 
 add_executable(UTRecompiled src/ut/main.cpp src/ut/render.cpp src/ut/ap_client.cpp src/ut/ap_game.cpp src/ut/randomizer.cpp src/ut/smooth.cpp src/ut/aim.cpp
-    src/ut/menu.cpp src/ut/options.cpp src/ut/ui_bindings.cpp src/ut/features.cpp src/ut/hud.cpp src/ut/skip.cpp src/ut/text.cpp src/ut/enemies.cpp src/ut/dpad.cpp src/ut/hitch.cpp src/ut/debug.cpp src/ut/mods.cpp src/ut/rom.cpp
-    src/ui/ui_assets.cpp src/ui/ui_components.cpp src/ui/ui_config.cpp src/ui/ui_dialog.cpp src/ui/ui_input.cpp
+    src/ut/menu.cpp src/ut/options.cpp src/ut/ui_bindings.cpp src/ut/features.cpp src/ut/hud.cpp src/ut/skip.cpp src/ut/text.cpp src/ut/enemies.cpp src/ut/dpad.cpp src/ut/hitch.cpp src/ut/debug.cpp src/ut/link_model.cpp src/ut/link_voice.cpp src/ut/stamina.cpp
+    src/ut/extras.cpp
+    src/ut/bank.cpp
+    src/ut/people.cpp
+    src/ut/visor.cpp
+    src/ut/darkness.cpp
+    src/ut/objects.cpp
+    src/ut/aspect.cpp
+    src/ut/wizrobe.cpp
+    src/ut/zol.cpp
+    src/ut/magic.cpp
+    src/ut/setup.cpp
+    src/ut/bed.cpp
+    src/ut/hearts.cpp
+    src/ut/game_over.cpp
+    src/ut/pinwheel.cpp src/ut/mods.cpp src/ut/rom.cpp
+    src/ui/ui_assets.cpp src/ui/ui_booklet.cpp src/ui/ui_components.cpp src/ui/ui_config.cpp src/ui/ui_dialog.cpp src/ui/ui_input.cpp src/ui/ui_launcher.cpp
     src/ui/ui_menu_bindings.cpp src/ui/ui_menu_input.cpp
     src/ui/ui_overlay.cpp src/ui/ui_renderer.cpp src/ui/ui_rml_hacks.cpp src/ui/ui_runes.cpp
     src/ui/ui_state.cpp src/ui/ui_toast.cpp

@@ -1,0 +1,62 @@
+<rml>
+	<head>
+		<title>Instruction Booklet</title>
+		<link type="text/rcss" href="overlay/rml.rcss"/>
+		<style>
+			body
+			{
+				z-index: 30;
+				width: 100%;
+				height: 100%;
+				font-family: chiaro;
+				color: #f2f2f2;
+				background-color: #0a0809;
+			}
+
+			#paper { position: absolute; cursor: pointer; }
+
+			.turn
+			{
+				position: absolute;
+				top: 50%;
+				margin-top: -60dp;
+				width: 72dp;
+				height: 120dp;
+				line-height: 120dp;
+				font-size: 72dp;
+				text-align: center;
+				color: #e8bf77;
+				background-color: #000000a0;
+				border-radius: 8dp;
+				cursor: pointer;
+			}
+
+			.turn:hover { background-color: #3a2c18e0; }
+			.turn.end, body.plain .turn { visibility: hidden; }
+			#previous { left: 12dp; }
+			#next { right: 12dp; }
+
+			#bar
+			{
+				position: absolute;
+				bottom: 0;
+				width: 100%;
+				height: 60dp;
+				background-color: #000000;
+				font-size: 28dp;
+				line-height: 60dp;
+			}
+
+			#number { position: absolute; left: 32dp; color: #e8bf77; }
+			#hints { position: absolute; right: 32dp; }
+			.hint { margin-left: 40dp; }
+			.glyph { font-family: promptfont; font-size: 36dp; }
+		</style>
+	</head>
+	<body>
+		<img id="paper"/>
+		<div id="previous" class="turn">&lt;</div>
+		<div id="next" class="turn">&gt;</div>
+		<div id="bar"><div id="number"></div><div id="hints"></div></div>
+	</body>
+</rml>

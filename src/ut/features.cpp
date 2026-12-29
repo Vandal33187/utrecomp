@@ -16,6 +16,7 @@
 
 #include "ap.h"
 #include "hitch.h"
+#include "mods.h"
 #include "settings.h"
 #include "ut.h"
 
@@ -289,6 +290,75 @@ static void hide_backs_of_pictures(uint8_t* rdram, uint32_t play) {
     }
 }
 
+// Cut out pictures on walls, plants and webs that are shown once but set to repeat, so a bit of one edge came out as a
+// line on the opposite one: beside the butterflies in the main hall, over grass. They stop at their edges while the mod
+// Seam Hunter is on, and so do the tiles it joins.
+static void keep_edges_apart(uint8_t* rdram, uint32_t play) {
+    constexpr uint32_t play_scene_data = 0xB0, play_rooms = 0x11CE8, room_size = 0x14, room_segment = 0xC;
+    struct Tile { int scene, room; uint32_t offset, clamp; };
+    static const Tile tiles[] = {
+#include "single_tiles.inc"
+    };
+    int scene = half(rdram, play + play_scene);
+    bool on = ut::seam_hunter_on();
+    auto fix = [&](uint32_t data, const Tile& tile) {
+        if (data < 0x80000000 || data + tile.offset >= 0x807FFFF8) return;
+        uint32_t mode = word(rdram, data + tile.offset + 4);
+        // G_SETTILE, not mirrored. None of them are clamped in the game itself.
+        if (word(rdram, data + tile.offset) >> 24 == 0xF5 && (mode & tile.clamp >> 1) == 0) {
+            MEM_W(0, at(data + tile.offset + 4)) = on ? mode | tile.clamp : mode & ~tile.clamp;
+        }
+    };
+    for (const Tile& tile : tiles) {
+        if (tile.scene != scene) continue;
+        if (tile.room < 0) {
+            fix(word(rdram, play + play_scene_data), tile);
+            continue;
+        }
+        for (uint32_t room = play + play_rooms; room < play + play_rooms + 2 * room_size; room += room_size) {
+            if ((int8_t)byte(rdram, room) == tile.room) fix(word(rdram, room + room_segment), tile);
+        }
+    }
+}
+
+// ---- the room of Dark Link ----
+
+// The passage behind the way out is a box seen from inside only. The room has no visible walls, so its far side was in
+// view from everywhere past the door. It's left out while the door is closed, unless the camera is in the passage.
+static void hide_passage(uint8_t* rdram, uint32_t play) {
+    constexpr uint32_t play_rooms = 0x11CE8, room_size = 0x14, room_segment = 0xC, play_cameras = 0x790, camera_eye = 0x5C;
+    constexpr uint32_t play_doors = 0x1C30 + 10 * 8, actor_home = 0x8, actor_place = 0x24, actor_next = 0x124;
+    constexpr int water_trial_2 = 0x3D, last_room = 4, sliding_door = 0x2E;
+    constexpr uint32_t call = 0x78, passage = 0x03000F20, draw = 0xDE000000;
+    if (half(rdram, play + play_scene) != water_trial_2) return;
+    for (uint32_t room = play + play_rooms; room < play + play_rooms + 2 * room_size; room += room_size) {
+        uint32_t data = word(rdram, room + room_segment);
+        if ((int8_t)byte(rdram, room) != last_room || data < 0x80000000 || data >= 0x80700000) continue;
+        uint32_t command = word(rdram, data + call);
+        if (word(rdram, data + call + 4) != passage || (command != draw && command != 0)) continue;
+        bool closed = false;
+        uint32_t door = word(rdram, play + play_doors);
+        for (int i = 0; i < 50 && door >= 0x80000000u; i++, door = word(rdram, door + actor_next)) {
+            Vec3 home = read(rdram, door + actor_home), place = read(rdram, door + actor_place);
+            if (half(rdram, door) == sliding_door && std::abs(home.x + 1134) < 5 && std::abs(place.z + 4767) < 5) {
+                closed = std::abs(place.y - home.y) < 1;
+            }
+        }
+        uint32_t camera = word(rdram, play + play_cameras);
+        bool outside = camera >= 0x80000000u && read(rdram, camera + camera_eye).x > -1133;
+        MEM_W(0, at(data + call)) = closed && outside ? 0 : (int32_t)draw;
+    }
+}
+
+// ---- records ----
+
+// The first version of the extra item buttons kept what's on them in unused flags, and one of the places was the hours of
+// the Adult Trial's record. The game starts with 25 minutes there and only takes better times, so it never has hours.
+static void repair_record(uint8_t* rdram) {
+    constexpr uint32_t adult_hours = save + 0x950;
+    if (word(rdram, adult_hours) != 0) MEM_W(0, at(adult_hours)) = 0;
+}
+
 // ---- what's in view ----
 
 // How much wider the picture is than the N64's
@@ -424,11 +494,14 @@ extern "C" void ut_autosave(uint8_t* rdram, recomp_context* ctx, gpr play_addres
     static bool moved = false;
     uint32_t play = (uint32_t)play_address;
     hide_backs_of_pictures(rdram, play);
+    keep_edges_apart(rdram, play);
     if (word(rdram, save_game_mode) != 0) { // title screen and file select
         last_scene = -1;
         ut::hitch_area(-1);
         return;
     }
+    repair_record(rdram);
+    hide_passage(rdram, play);
     ut_debug_frame(rdram, ctx, play);
     int scene = half(rdram, play + play_scene);
     ut::hitch_area(scene);
@@ -468,7 +541,6 @@ extern "C" void ut_autosave(uint8_t* rdram, recomp_context* ctx, gpr play_addres
     MEM_H(0, at(save_saved_scene)) = scene;
     call(func_8009A740, play + play_sram);
     fprintf(stderr, "autosaved in scene %d\n", scene);
-    ap::notify("Saved", false);
 }
 
 extern "C" int hold_b_for_text(void) {
@@ -479,8 +551,17 @@ extern "C" int show_extra_items(void) {
     return ut::settings.show_extra_items;
 }
 
+extern "C" int dpad_mode(void) {
+    return ut::settings.dpad;
+}
+
 extern "C" int hide_version(void) {
     return ut::settings.hide_version;
+}
+
+// Text has changing colors with the Rainbow Tunic, number 3
+extern "C" int text_tunic(int tunic) {
+    return ut::settings.plain_text && tunic == 3 ? 0 : tunic;
 }
 
 // "Put Away" shows at once, see the hook

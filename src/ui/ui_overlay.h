@@ -3,7 +3,7 @@
 #include "SDL.h"
 
 // The menu over the game: the tabbed config menu of Zelda 64: Recompiled, with this port's options. Escape or the menu
-// button of the controller opens it, and the launcher does for the mods.
+// button of the controller opens it, and so does the launcher.
 namespace recompui {
     void init_overlay();
     void update_overlay();

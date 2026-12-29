@@ -111,6 +111,9 @@ const std::vector<Option>& ut::general_options() {
                              "a cutscene or a conversation is going on.<br/><br/><b>It writes to the file you're playing</b>, so leave "
                              "this off if you want to choose what gets kept.",
                              &Settings::autosave));
+        out.push_back(toggle("Launcher at Start",
+                             "Shows the launcher every time. Without it, the game starts right away once its ROM is there.",
+                             &Settings::launcher));
         out.push_back(toggle("Instant Put Away",
                              "The A button offers <b>Put Away</b> as soon as it has nothing else to do. Otherwise that takes a second.",
                              &Settings::put_away_now));
@@ -122,9 +125,15 @@ const std::vector<Option>& ut::general_options() {
                              [](int i) { set(&Settings::hide_hud, i); }));
         out.push_back(toggle("Extra Bindings on the HUD",
                              "Shows what you put on Extra 1 to 0 at the bottom of the screen. Off hides them there, "
-                             "they work without it as well. The game's own D-pad stays.",
+                             "they work without it as well. The D-pad stays.",
                              &Settings::show_extra_items));
+        out.push_back(choice("D-pad",
+                             "<b>Original</b> opens the game's own menus for swords, shields, tunics and boots.<br/><b>Items</b> lets you put items "
+                             "and equipment on the D-pad: press a direction on it in the pause menu, like a C button.<br/><b>Items + Hold</b> does "
+                             "both. A short press uses the item when you let go, holding the direction opens the game's menu.",
+                             { "Original", "Items", "Items + Hold" }, [] { return settings.dpad; }, [](int i) { set(&Settings::dpad, i); }));
         out.push_back(toggle("Hide Version Number", "Leaves out the version of Ultimate Trial in the pause menu.", &Settings::hide_version));
+        out.push_back(toggle("Hide Rainbow Text", "Text keeps its normal color while you wear the Rainbow Tunic.", &Settings::plain_text));
         out.push_back(toggle("Analog Camera",
                              "The right stick turns the camera around Link, and aims in first person. Targeting brings back the "
                              "game's own camera.<br/><br/><b>The right stick doesn't press the C buttons while this is on.</b> C left, down and "
@@ -170,8 +179,8 @@ const std::vector<Option>& ut::graphics_options() {
                              [](int to) { change([=](GraphicsConfig& g) { g.ds_option = 1 << to; }); }));
         out.back().visible = [] { return graphics().res_option != Resolution::Auto; };
         out.push_back(graphics_choice("Aspect Ratio",
-                                      "<b>Expand</b> shows more on the sides of a wide screen. Leave the game's own Aspect Ratio option on "
-                                      "4:3.<br/><br/>F10 changes this too.",
+                                      "<b>Expand</b> shows more on the sides of a wide screen.<br/><br/>The game's own options and F10 "
+                                      "change this too.",
                                       { "Original", "Expand" }, &GraphicsConfig::ar_option));
         out.push_back(graphics_choice("HUD Placement",
                                       "Where hearts, buttons and the map are when the aspect ratio is <b>Expand</b>.<br/><br/><b>Original</b> "
@@ -283,10 +292,13 @@ void ut::reset_general(bool controls) {
         settings.background_input = fresh.background_input;
     } else {
         settings.autosave = fresh.autosave;
+        settings.launcher = fresh.launcher;
         settings.put_away_now = fresh.put_away_now;
         settings.hold_b_for_text = fresh.hold_b_for_text;
         settings.show_extra_items = fresh.show_extra_items;
         settings.hide_version = fresh.hide_version;
+        settings.dpad = fresh.dpad;
+        settings.plain_text = fresh.plain_text;
         settings.hide_hud = fresh.hide_hud;
         settings.free_camera = fresh.free_camera;
         settings.camera_speed = fresh.camera_speed;

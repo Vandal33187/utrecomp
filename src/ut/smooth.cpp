@@ -20,6 +20,9 @@
 
 #include "hle/rt64_transform_group.h"
 
+#include <ultramodern/ultramodern.hpp>
+
+#include "link_turns.h"
 #include "ut.h"
 
 namespace {
@@ -65,6 +68,8 @@ struct Camera {
 };
 
 std::unique_ptr<uint32_t[]> ids;
+link_turns::Body body;
+bool body_on = false; // Link is being drawn
 uint32_t frame = 1;
 uint32_t serial = 0;
 Context context;
@@ -175,6 +180,7 @@ extern "C" void ut_smooth_matrix(uint8_t* rdram, gpr src, gpr dst) {
         return;
     }
     ids[slot] = 0;
+    link_turns::map[slot] = body_on ? body.number : 0;
     if (context.owner == 0) {
         return;
     }
@@ -203,12 +209,33 @@ extern "C" void ut_smooth_matrix(uint8_t* rdram, gpr src, gpr dst) {
     named.push_back({ slot, key });
 }
 
+// A matrix of something the port draws itself. The id has to be the same every frame.
+void ut::name_matrix(uint32_t address, uint32_t id, bool jumped, int limb) {
+    uint32_t slot = slot_of((gpr)(int32_t)address);
+    if (ids == nullptr || slot >= ids_size) return;
+    if (limb != 0) body.limb(limb, nullptr);
+    link_turns::map[slot] = limb != 0 ? body.number : 0;
+    ids[slot] = (mix(0x4E, id) & ~snap) | (jumped ? snap : 0);
+}
+
+// The parts of the body are moved around their joints, see link_turns.h
+void ut::link_drawn(bool on) {
+    body_on = on;
+    body.number = 0;
+}
+void ut::link_drawn_limb(int limb, const float* matrix) {
+    if (!body_on) return;
+    if (limb == 1) body.root(matrix, frame);
+    else body.limb(limb, matrix);
+}
+
 // Memory for this frame's display lists, whatever was there is gone
 extern "C" void ut_smooth_alloc(uint8_t* rdram, gpr gfx_ctx, gpr size) {
     uint32_t end = (uint32_t)MEM_W(0x2C4, gfx_ctx) & 0x1FFFFFFF;
     uint32_t start = end - (((uint32_t)size + 15) & ~15u);
     if (ids != nullptr && start < end && end <= 0x800000) {
         std::fill(&ids[start >> 3], &ids[end >> 3], 0);
+        std::fill(&link_turns::map[start >> 3], &link_turns::map[end >> 3], 0);
     }
 }
 
@@ -256,6 +283,7 @@ extern "C" void ut_smooth_camera(uint8_t* rdram, gpr view, gpr matrix) {
 extern "C" void ut_smooth_frame(void) {
     if (ids == nullptr) {
         ids = std::make_unique<uint32_t[]>(ids_size);
+        link_turns::start();
         RT64::hostTransformIds = ids.get();
     }
     // With one matrix more or less than last frame the others would be mistaken for their neighbors
@@ -278,4 +306,15 @@ extern "C" void ut_smooth_frame(void) {
         actors.clear();
     }
     frame++;
+}
+
+// The blur of the title screen draws the last picture over the new one. With frames in between that happens more often and the
+// trail would be gone sooner, so each time it's stronger. alpha: 0 to 255, for the frames the game makes itself.
+extern "C" uint32_t ut_blur(uint8_t* rdram, uint32_t alpha) {
+    constexpr uint32_t registers = 0x8014A8C0;
+    alpha &= 0xFF;
+    if (alpha == 0 || alpha == 255) return alpha;
+    int refreshes = std::clamp((int)MEM_H(0x110, (gpr)MEM_W(0, (gpr)(int32_t)registers)), 1, 6); // of 60 a second for each frame
+    float frames = std::max((float)ultramodern::get_target_framerate(60 / refreshes) * refreshes / 60.0f, 1.0f);
+    return (uint32_t)std::clamp((int)std::lround(std::pow(alpha / 255.0f, 1.0f / frames) * 255.0f), (int)alpha, 252);
 }

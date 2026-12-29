@@ -148,11 +148,41 @@ index 07ef521..f9aa793 100755
  #   endif
      }
  
+diff --git a/src/hle/rt64_game_frame.cpp b/src/hle/rt64_game_frame.cpp
+index 0b1eb0d..b77be8c 100644
+--- a/src/hle/rt64_game_frame.cpp
++++ b/src/hle/rt64_game_frame.cpp
+@@ -670,6 +670,7 @@ namespace RT64 {
+         curTransformMap.rigidBody.updateAngular(prevTransform, curTransform, curGroup.rotationInterpolation, curGroup.scaleInterpolation, curGroup.skewInterpolation);
+         curTransformMap.rigidBody.updatePerspective(prevTransform, curTransform, curGroup.perspectiveInterpolation);
+         curTransformMap.rigidBody.updateDecomposition(curTransform, curGroup.decompose);
++        curTransformMap.rigidBody.hostTurn = curGroup.hostTurn;
+         curTransformMap.prevTransformIndex = prevTransformIndex;
+         curTransformMap.mapped = true;
+         curWorkloadMap.prevTransformsMapped[prevTransformIndex] = true;
 diff --git a/src/hle/rt64_rigid_body.cpp b/src/hle/rt64_rigid_body.cpp
-index 3af8e16..5dcaf7f 100644
+index 3af8e16..b812675 100644
 --- a/src/hle/rt64_rigid_body.cpp
 +++ b/src/hle/rt64_rigid_body.cpp
-@@ -28,8 +28,10 @@ namespace RT64 {
+@@ -4,10 +4,17 @@
+ 
+ #include "rt64_rigid_body.h"
+ 
++#include <algorithm>
++#include <cmath>
++
+ #include "../include/rt64_extended_gbi.h"
+ #include "common/rt64_math.h"
+ 
+ namespace RT64 {
++    static bool isMirrored(const hlslpp::float4x4 &transform) {
++        return float(hlslpp::determinant(extract3x3(transform))) < 0.0f;
++    }
++
+     // RigidBody
+ 
+     RigidBody::RigidBody() {
+@@ -28,8 +35,10 @@ namespace RT64 {
              float prevVelMag = hlslpp::length(linearVelocity);
              float curVelMag = hlslpp::length(curLinearVelocity);
              float dotCurVel = std::max(hlslpp::dot(linearVelocity / std::max(prevVelMag, Epsilon), curLinearVelocity / std::max(curVelMag, Epsilon))[0], Epsilon);
@@ -164,8 +194,140 @@ index 3af8e16..5dcaf7f 100644
              linearVelocity = curLinearVelocity;
          }
          else {
+@@ -87,9 +96,110 @@ namespace RT64 {
+     }
+ 
+     
++    struct Rotation {
++        float m[3][3];
++    };
++
++    static Rotation multiply(const Rotation &a, const Rotation &b) {
++        Rotation out;
++        for (int i = 0; i < 3; i++) {
++            for (int k = 0; k < 3; k++) {
++                out.m[i][k] = a.m[i][0] * b.m[0][k] + a.m[i][1] * b.m[1][k] + a.m[i][2] * b.m[2][k];
++            }
++        }
++        return out;
++    }
++
++    static Rotation rotationAround(const float axis[3], float angle) {
++        const float x = axis[0], y = axis[1], z = axis[2], c = std::cos(angle), s = std::sin(angle), t = 1.0f - c;
++        return { { { t * x * x + c, t * x * y + s * z, t * x * z - s * y }, { t * x * y - s * z, t * y * y + c, t * y * z + s * x }, { t * x * z + s * y, t * y * z - s * x, t * z * z + c } } };
++    }
++
++    // The way from one to the other, turned on around the y axis by an angle that's known already.
++    static Rotation rotationBetween(const Rotation &prev, const Rotation &cur, float yAngle, float weight) {
++        const float up[3] = { 0.0f, 1.0f, 0.0f };
++        const Rotation still = (yAngle != 0.0f) ? multiply(cur, rotationAround(up, -yAngle)) : cur;
++        Rotation t; // prev times this is still
++        for (int i = 0; i < 3; i++) {
++            for (int k = 0; k < 3; k++) {
++                t.m[i][k] = prev.m[0][i] * still.m[0][k] + prev.m[1][i] * still.m[1][k] + prev.m[2][i] * still.m[2][k];
++            }
++        }
++        float axis[3] = { t.m[1][2] - t.m[2][1], t.m[2][0] - t.m[0][2], t.m[0][1] - t.m[1][0] };
++        float length = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
++        const float angle = std::atan2(length, t.m[0][0] + t.m[1][1] + t.m[2][2] - 1.0f);
++        if (length < 0.01f && angle > 1.0f) {
++            // Half a turn, the axis is what stays.
++            const int most = (t.m[0][0] > t.m[1][1]) ? ((t.m[0][0] > t.m[2][2]) ? 0 : 2) : ((t.m[1][1] > t.m[2][2]) ? 1 : 2);
++            for (int i = 0; i < 3; i++) {
++                axis[i] = (t.m[most][i] + t.m[i][most]) * 0.5f + ((i == most) ? 1.0f : 0.0f);
++            }
++            length = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
++        }
++        Rotation out;
++        if (length < 1e-6f) {
++            out = (weight < 0.5f) ? prev : still;
++        }
++        else {
++            for (float &v : axis) {
++                v /= length;
++            }
++            out = multiply(prev, rotationAround(axis, angle * weight));
++        }
++        return (yAngle != 0.0f) ? multiply(out, rotationAround(up, yAngle * weight)) : out;
++    }
++
++    // Where the limb is at that part of the way. Each joint turns, and what hangs on it goes along.
++    static hlslpp::float4x4 limbTransform(const HostTurn &turn, float weight, bool holds = true) {
++        Rotation world = {};
++        float place[3] = {};
++        for (int j = 0; j < turn.jointCount; j++) {
++            const HostTurn::Joint &joint = turn.joints[j];
++            const auto &before = (joint.hold && holds) ? joint.cur : joint.prev;
++            Rotation prev, cur;
++            float way[3];
++            for (int i = 0; i < 3; i++) {
++                for (int k = 0; k < 3; k++) {
++                    prev.m[i][k] = before[i][k];
++                    cur.m[i][k] = joint.cur[i][k];
++                }
++                way[i] = before[3][i] + (joint.cur[3][i] - before[3][i]) * weight;
++            }
++            const Rotation own = rotationBetween(prev, cur, (j == 0) ? turn.angle : 0.0f, weight);
++            if (j == 0) {
++                world = own;
++                std::copy(way, way + 3, place);
++                continue;
++            }
++            for (int k = 0; k < 3; k++) {
++                place[k] += way[0] * world.m[0][k] + way[1] * world.m[1][k] + way[2] * world.m[2][k];
++            }
++            world = multiply(own, world);
++        }
++        const auto &m = world.m;
++        return hlslpp::float4x4(
++            m[0][0], m[0][1], m[0][2], 0.0f,
++            m[1][0], m[1][1], m[1][2], 0.0f,
++            m[2][0], m[2][1], m[2][2], 0.0f,
++            place[0], place[1], place[2], 1.0f);
++    }
++
+     hlslpp::float4x4 RigidBody::lerp(float weight, const hlslpp::float4x4& fallbackPrev, const hlslpp::float4x4& fallbackCur, bool slerp) const {
++        if (hostTurn != 0 && lerpTranslation && lerpRotation) {
++            // Both as they are on their limb, which is moved on its own.
++            const HostTurn &turn = hostTurns[hostTurn];
++            RigidBody still = *this;
++            still.hostTurn = 0;
++            const hlslpp::float4x4 cur = hlslpp::mul(fallbackCur, hlslpp::inverse(limbTransform(turn, 1.0f)));
++            const hlslpp::float4x4 prev = hlslpp::mul(fallbackPrev, hlslpp::inverse(limbTransform(turn, 0.0f, false)));
++            still.transforms[transformIndex ^ 1] = lerpDecompose ? DecomposedTransform(prev) : DecomposedTransform();
++            still.transforms[transformIndex] = lerpDecompose ? DecomposedTransform(cur) : DecomposedTransform();
++            return hlslpp::mul(still.lerp(weight, prev, cur, slerp), limbTransform(turn, weight));
++        }
++
+         // Return a linear component-wise interpolation of the fallback matrices if decomposition is disabled or if either decomposition is invalid.
+-        if (!lerpDecompose || !transforms[0].valid || !transforms[1].valid) {
++        // One that turned into its mirror image, like a bow string that springs back past its rest, would decompose into a half turn.
++        if (!lerpDecompose || !transforms[0].valid || !transforms[1].valid || isMirrored(fallbackPrev) != isMirrored(fallbackCur)) {
+             return lerpMatrixComponents(fallbackPrev, fallbackCur, lerpTranslation, lerpRotation, lerpPerspective, weight);
+         }
+ 
+diff --git a/src/hle/rt64_rigid_body.h b/src/hle/rt64_rigid_body.h
+index 778e08b..0481cde 100644
+--- a/src/hle/rt64_rigid_body.h
++++ b/src/hle/rt64_rigid_body.h
+@@ -6,6 +6,7 @@
+ 
+ #include "common/rt64_common.h"
+ #include "common/rt64_math.h"
++#include "rt64_transform_group.h"
+ 
+ namespace RT64 {
+     struct RigidBody {
+@@ -19,6 +20,7 @@ namespace RT64 {
+         bool lerpSkew = false;
+         bool lerpPerspective = false;
+         bool lerpDecompose = true;
++        uint16_t hostTurn = 0; // which of the hostTurns, zero for none
+ 
+         // Default constructor.
+         RigidBody();
 diff --git a/src/hle/rt64_rsp.cpp b/src/hle/rt64_rsp.cpp
-index ea0c1ac..db4e267 100644
+index ea0c1ac..348ed2e 100644
 --- a/src/hle/rt64_rsp.cpp
 +++ b/src/hle/rt64_rsp.cpp
 @@ -411,7 +411,15 @@ namespace RT64 {
@@ -185,7 +347,7 @@ index ea0c1ac..db4e267 100644
              drawData.rspViewports.emplace_back(viewportStack[viewportStackSize - 1]);
              drawData.viewportOrigins.emplace_back(extended.viewportOrigin);
              projectionMatrixChanged = false;
-@@ -464,7 +472,14 @@ namespace RT64 {
+@@ -464,7 +472,15 @@ namespace RT64 {
          if (addWorldTransform) {
              uint32_t physicalAddress = modelMatrixPhysicalAddressStack[modelMatrixStackSize - 1];
              workload.physicalAddressTransformMap.emplace(physicalAddress, uint32_t(worldTransformGroups.size()));
@@ -195,6 +357,7 @@ index ea0c1ac..db4e267 100644
 +            if (hostId != 0) {
 +                groupIndex = uint32_t(workload.drawData.transformGroups.size());
 +                workload.drawData.transformGroups.emplace_back(hostTransformGroup(hostId));
++                workload.drawData.transformGroups.back().hostTurn = hostTransformTurn(physicalAddress);
 +            }
 +
 +            worldTransformGroups.emplace_back(groupIndex);
@@ -202,10 +365,23 @@ index ea0c1ac..db4e267 100644
              worldTransformPhysicalAddresses.emplace_back(physicalAddress);
              worldTransformVertexIndices.emplace_back(workload.drawData.vertexCount());
 diff --git a/src/hle/rt64_state.cpp b/src/hle/rt64_state.cpp
-index 6b0bb31..5d59187 100644
+index 6b0bb31..94a51ae 100644
 --- a/src/hle/rt64_state.cpp
 +++ b/src/hle/rt64_state.cpp
-@@ -1743,7 +1743,7 @@ namespace RT64 {
+@@ -1424,7 +1424,11 @@ namespace RT64 {
+                 pairCursor = framebufferPairCursor;
+                 while (pairCursor < maxFramebufferPair) {
+                     if (getFramebufferPairs(pairCursor)) {
+-                        colorFb->copyNativeToRAM(&RDRAM[colorFb->addressStart], colorWriteWidth, colorRowStart, std::min(colorRowEnd, colorFb->height));
++                        // A broken display list can name any image. It must not reach past the N64's memory.
++                        const uint64_t colorEnd = colorFb->addressStart + uint64_t(colorFb->imageRowBytes(colorWriteWidth)) * std::min(colorRowEnd, colorFb->height);
++                        if (colorEnd <= 0x800000) {
++                            colorFb->copyNativeToRAM(&RDRAM[colorFb->addressStart], colorWriteWidth, colorRowStart, std::min(colorRowEnd, colorFb->height));
++                        }
+ 
+                         if (depthWriteWidth > 0) {
+                             depthFb->copyNativeToRAM(&RDRAM[depthFb->addressStart], depthWriteWidth, depthRowStart, std::min(depthRowEnd, depthFb->height));
+@@ -1743,7 +1747,7 @@ namespace RT64 {
                      colorImageAddressSet.insert(colorImg.address);
                  }
  
@@ -215,12 +391,14 @@ index 6b0bb31..5d59187 100644
                  }
  
 diff --git a/src/hle/rt64_transform_group.h b/src/hle/rt64_transform_group.h
-index 5e5774b..d14a4a7 100644
+index 5e5774b..3c18192 100644
 --- a/src/hle/rt64_transform_group.h
 +++ b/src/hle/rt64_transform_group.h
-@@ -22,4 +22,27 @@ namespace RT64 {
+@@ -21,5 +21,50 @@ namespace RT64 {
+         uint8_t tileInterpolation = G_EX_COMPONENT_AUTO;
          uint8_t ordering = G_EX_ORDER_AUTO;
          uint8_t editable = G_EX_EDIT_NONE;
++        uint16_t hostTurn = 0;
      };
 -};
 \ No newline at end of file
@@ -229,6 +407,27 @@ index 5e5774b..d14a4a7 100644
 +    // matrix isn't interpolated from the previous frame when the snap bit is set.
 +    inline const uint32_t *hostTransformIds = nullptr;
 +    constexpr uint32_t HostTransformSnapBit = 0x80000000U;
++
++    // How the skeleton of a character moved since the last frame, down to the limb a matrix belongs to. The limbs turn around
++    // their joints instead of each going its own straight way, which would make them shorter. The host picks one for a matrix
++    // with a number beside the id, zero for none.
++    struct HostTurn {
++        static constexpr int MaxJoints = 8;
++        struct Joint {
++            float prev[4][3], cur[4][3]; // axes and place for row vectors, seen from the joint before
++            bool hold; // stays as it is now
++        };
++        Joint joints[MaxJoints]; // the first one is in the world
++        int jointCount = 0;
++        float angle = 0.0f; // of the first one around the y axis, can be more than half a turn
++    };
++    constexpr uint32_t HostTurnCount = 2048; // used again after about a hundred frames of the game
++    inline HostTurn hostTurns[HostTurnCount];
++    inline const uint16_t *hostTransformTurns = nullptr;
++
++    inline uint16_t hostTransformTurn(uint32_t physicalAddress) {
++        return ((hostTransformTurns != nullptr) && (physicalAddress < 0x800000U)) ? hostTransformTurns[physicalAddress >> 3] : 0;
++    }
 +
 +    inline uint32_t hostTransformId(uint32_t physicalAddress) {
 +        return ((hostTransformIds != nullptr) && (physicalAddress < 0x800000U)) ? hostTransformIds[physicalAddress >> 3] : 0;
@@ -411,6 +610,24 @@ index 0d88e46..54679d6 100644
      }
  
      void MetalCommandQueue::waitForCommandFence(RenderCommandFence *fence) {
+diff --git a/src/shaders/RasterPS.hlsl b/src/shaders/RasterPS.hlsl
+index f5beee9..446f755 100644
+--- a/src/shaders/RasterPS.hlsl
++++ b/src/shaders/RasterPS.hlsl
+@@ -95,6 +95,13 @@ LIBRARY_EXPORT bool RasterPS(const RenderParams rp, float4 vertexPosition, float
+             dz = (abs(ddx(vertexPosition.z)) + abs(ddy(vertexPosition.z))) * FbParams.resolutionScale.y;
+         }
+ 
++        // A host can ask for a tolerance in units of the scene, with this primitive depth. Its delta is in 1/16 units, for a near plane of 10.
++        const float2 hostDepth = instanceRDPParams[instanceIndex].primDepth;
++        if (abs(hostDepth.x - 0x5A5A / 32767.0f) < 0.00001f) {
++            const float towardsFar = 1.0f - surfaceDepth;
++            dz = max(dz, hostDepth.y * (65535.0f / 160.0f) * towardsFar * towardsFar);
++        }
++
+         // Perform the decal depth tolerance check.
+         const float DepthTolerance = max(CoplanarDepthTolerance(surfaceDepth), dz);
+         const float pixelDepth = select(depthClampNear, max(vertexPosition.z, 0.0f), vertexPosition.z);
 diff --git a/src/vulkan/rt64_vulkan.cpp b/src/vulkan/rt64_vulkan.cpp
 index c814269..eb05e43 100644
 --- a/src/vulkan/rt64_vulkan.cpp

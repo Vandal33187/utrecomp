@@ -22,6 +22,8 @@
 #include "ui_assets.h"
 #include "ui_config.h"
 #include "ui_menu_input.h"
+#include "ui_booklet.h"
+#include "ui_launcher.h"
 #include "ui_overlay.h"
 #include "ui_rml.h"
 #include "../ut/ap.h"
@@ -758,6 +760,8 @@ namespace {
         auto chosen = [] { return chosen_mod; };
         if (act == "close") {
             recompui::close_overlay();
+        } else if (act == "booklet") {
+            recompui::open_booklet();
         } else if (act == "quit") {
             recompui::ask_to_quit();
         } else if (act == "device") {
@@ -1063,7 +1067,7 @@ namespace {
 } // namespace
 
 void recompui::init_overlay() {
-    for (const char* icon : { "Arrow", "ButtonLarge", "ButtonMedium", "ButtonSmall", "DPad", "DPadArrow", "Map", "Quit", "RecordBorder",
+    for (const char* icon : { "Arrow", "Book", "ButtonLarge", "ButtonMedium", "ButtonSmall", "DPad", "DPadArrow", "Map", "Quit", "RecordBorder",
                               "Reset", "Shield", "Target", "Trash", "X" }) {
         image_src(std::string("overlay/icons/") + icon + ".png");
     }
@@ -1141,7 +1145,7 @@ bool recompui::overlay_event(const SDL_Event& event) {
         return true;
     }
     if (!overlay_open()) {
-        if (dialog_open()) {
+        if (dialog_open() || launcher_shown()) {
             return false;
         }
         if ((key == SDL_SCANCODE_ESCAPE && !event.key.repeat) || is_menu_button(event)) {

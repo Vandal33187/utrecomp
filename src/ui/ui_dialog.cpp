@@ -7,15 +7,13 @@
 #include <mutex>
 #include <optional>
 
-#include "game_info.h"
 #include "recomp_ui.h"
 #include "recomp_settings.h"
 #include "tml_support.h"
-#include "ui_assets.h"
 #include "ui_easing.h"
 #include "ui_menu_input.h"
 
-// Two-choice question on the pause menu stone. Used for quitting, the game freezes while it's open and the dialog
+// Two-choice question in the look of the settings menu. Used for quitting, the game freezes while it's open and the dialog
 // gets keyboard and controller input.
 
 namespace {
@@ -99,13 +97,12 @@ void recompui::open_dialog(const std::string& title, const std::string& text, co
 }
 
 void recompui::init_dialog() {
-    dialog.layer = load_layer(tml::get_asset_path("dialog.rml"), true, true);
+    dialog.layer = load_layer(tml::get_asset_path("dialog.rml"), true, true, false);
     Rml::ElementDocument* doc = dialog.layer->document;
     dialog.dim = doc->GetElementById("dim");
     dialog.box = doc->GetElementById("box");
     dialog.title = doc->GetElementById("title");
     dialog.text = doc->GetElementById("text");
-    doc->GetElementById("bg")->SetAttribute("src", image_src(game::prompt_art));
     for (int i = 0; i < 2; i++) {
         dialog.choices[i] = doc->GetElementById("choice-" + std::to_string(i));
         dialog.choices[i]->SetAttribute("parg", i);

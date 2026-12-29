@@ -33,6 +33,12 @@ def main():
     romtool.DMADATA_ROM = UT_DMADATA_ROM
     (gen / "ut_decompressed.z64").write_bytes(romtool.decompress(rom))
 
+    # the mod Seam Hunter, only for looks
+    try:
+        prepare.run(sys.executable, "tools/seam_hunter.py", gen / "ut_decompressed.z64")
+    except (SystemExit, Exception):
+        print("the mod Seam Hunter is left out, making it needs numpy, pillow and xxhash")
+
     prepare.apply_patches()
     prepare.build_tools()
     prepare.run(sys.executable, "tools/gen_syms_ut.py", gen / "ut_decompressed.z64", "-o", gen / "ut.syms.toml")

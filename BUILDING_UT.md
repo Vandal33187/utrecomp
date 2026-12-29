@@ -10,7 +10,7 @@ Needs clang, cmake, ninja, lld, Python 3, SDL2, OpenSSL, freetype, GTK 3, Vulkan
 submodules (`git submodule update --init --recursive`).
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install spimdisasm rabbitizer crunch64
+python3 -m venv .venv && .venv/bin/pip install spimdisasm rabbitizer crunch64 numpy pillow xxhash
 .venv/bin/python tools/prepare_ut.py oot-ntsc-1.0.z64 ultimate_trial_v1.2.3_n64.bps
 cmake -S . -B build/app -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
   -DCMAKE_PROJECT_FMT_INCLUDE=$PWD/tools/cmake/fmt_std.cmake "-DCMAKE_CXX_FLAGS=-include cstdlib -include cmath"
@@ -21,8 +21,17 @@ build/app/UTRecompiled build/gen/ut.z64
 The menus need their files next to the program, the build links `assets` there. To put the game somewhere else, copy
 `UTRecompiled` and run `tools/copy_assets.sh <folder>`.
 
-An already patched ROM works too, without the second argument. The ROM is only needed on the first start, it is copied
-next to the saves in `~/.local/share/UTRecompiled/`.
+An already patched ROM works too, without the second argument.
+
+## First start
+
+Started without a ROM, the game shows a launcher in the manner of Zelda 64: Recompiled. **Select ROM** takes Ocarina of Time
+(American version 1.0, `.z64`, `.n64` or `.v64`) and **Select Patch** `ultimate_trial_v1.2.3_n64.bps`; it applies the patch by
+itself. An already patched ROM, a `.zip` with the files and dropping them on the window work as well, and so does putting both next
+to the program or behind its name on the command line. This is only needed once, the patched ROM is kept next to the saves in
+`~/.local/share/UTRecompiled/`. After that the game starts right away, unless **Launcher at Start** is on in the settings.
+
+It's in `src/ut/setup.cpp` (files and patching), `src/ui/ui_launcher.cpp` and `assets/launcher.rml`.
 
 ## Controls
 
@@ -40,9 +49,15 @@ Extra 1 to 0 hold ten more items or pieces of equipment: on the item or equipmen
 to put it there, and the same one again to take it off. Any controller button can be set for them on the Controls page. Steam
 doesn't pass on the buttons on the back: in Steam's controller layout for the game, set those to the keys 1 to 0.
 
+The D-pad opens the game's own menus for swords, boots, shields and tunics. With **D-pad** on Items (General page) it holds four
+more items instead, put there like the extra ones, and with Items + Hold it does both.
+
+**Instruction Booklet** in the launcher, or the book at the top right of the menu, opens the game's booklet: Q and E or the bumpers
+turn the page, Enter or A zooms in. It's in `src/ui/ui_booklet.cpp`.
+
 ## Menus
 
-- The game opens with its own title screen, there is no launcher. Questions and messages are the ones of The Missing Link:
+- Once the ROM is there, the game opens with its own title screen. Questions and messages are the ones of The Missing Link:
   Recompiled (`src/ui/`, RmlUi).
 - Esc, or View on a controller, opens a menu over the game: the tabbed one of Zelda 64: Recompiled, with General,
   Controls, Graphics, Sound, Mods, Randomizer (F8) and Debug. Q and E or the bumpers
@@ -79,6 +94,25 @@ by the names in `build/gen/ut.syms.toml` (made while building), most of them are
 
 A texture pack is a zip with a `mod.json`, an RT64 `rt64.json` and the images. `UT_DUMP_TEXTURES=<existing folder>` saves the
 textures the game uses, the file names start with the hash that goes into `rt64.json` (hash version 5).
+
+**Seam Hunter** is a texture pack that comes with the game and is on at first. `tools/seam_hunter.py` makes it from your ROM as
+`build/gen/seam_hunter.rtz`. The game puts it into the `mods` folder from there, or from next to the program. It has the
+game's own pictures in it, so don't share the file. `--table` also writes `src/ut/single_tiles.inc`.
+
+`assets/gameplay_extras.rtz` and `assets/endless_pinwheel.rtz` hold nothing but a name and options, what they do is in
+`src/ut/`: `stamina.cpp`, `extras.cpp` (perfect dodges, heart containers), `bank.cpp`, `people.cpp`, `bed.cpp`, `pinwheel.cpp`
+and `aim.cpp`.
+`assets/gerudo.rtz` puts a Gerudo in place of Link. `tools/game_character.py` makes it, and it only has numbers: which model of
+the ROM she is, where on Link's limbs hers go, and which of the game's sounds replace his voice.
+The people and the pinwheel are loaded from the ROM. The bank's account is kept in two words of the save file that the game
+doesn't use.
+
+`tools/upscale_textures.py` makes a texture pack with sharper textures out of a texture dump, on the graphics card. Such a pack
+contains the game's art, so everybody has to make their own.
+
+`tools/player_model.py` turns a character for Ship of Harkinian (`.o2r`) into a mod that draws it in place of Link, for your own use:
+those characters belong to their makers. `src/ut/link_model.cpp` describes the format, `src/ut/visor.cpp` is a light a character
+can have.
 
 ## Randomizer
 

@@ -26,6 +26,7 @@
 						<panel class="config" id="page_6"></panel>
 					</tabset>
 					<div class="config__icon-buttons">
+						<button class="icon-button" act="booklet"><img src="?/overlay/icons/Book.png"/></button>
 						<button class="icon-button" act="quit"><img src="?/overlay/icons/Quit.png"/></button>
 						<button class="icon-button" act="close"><img src="?/overlay/icons/X.png"/></button>
 					</div>

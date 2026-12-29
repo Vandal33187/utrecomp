@@ -37,6 +37,7 @@ namespace ut {
     void mods_add(); // asks for a file
     void mods_open_folder();
     // from any thread
+    bool seam_hunter_on(); // the mod made by tools/seam_hunter.py
     std::shared_ptr<const std::vector<Mod>> mods_list();
     // on the renderer's thread: true if the packs changed since the last time
     bool texture_packs_changed(std::vector<std::filesystem::path>* packs);

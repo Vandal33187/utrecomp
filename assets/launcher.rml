@@ -1,0 +1,101 @@
+<rml>
+	<head>
+		<title>Launcher</title>
+		<link type="text/rcss" href="overlay/rml.rcss"/>
+		<style>
+			body
+			{
+				z-index: 10;
+				width: 100%;
+				height: 100%;
+				font-family: chiaro;
+				color: #f2f2f2;
+				background-color: #0a0809;
+				decorator: vertical-gradient(#16241a #0a0809);
+			}
+
+			/* the menu over it lets it through a little */
+			body.behind #name, body.behind #message, body.behind #list { visibility: hidden; }
+
+			#name
+			{
+				position: absolute;
+				left: 72dp;
+				top: 72dp;
+				width: 44%;
+			}
+
+			#logo { width: 100%; height: auto; }
+
+			#name .small
+			{
+				margin-top: 12dp;
+				font-size: 40dp;
+				line-height: 48dp;
+				letter-spacing: 14dp;
+				text-align: center;
+				color: #e8bf77;
+			}
+
+			#message
+			{
+				position: absolute;
+				left: 96dp;
+				bottom: 96dp;
+				width: 38%;
+				font-size: 28dp;
+				line-height: 38dp;
+				color: #ffffffcc;
+			}
+
+			#message.problem { color: #f86039; }
+
+			#list
+			{
+				position: absolute;
+				right: 96dp;
+				bottom: 80dp;
+				width: 620dp;
+			}
+
+			.item
+			{
+				display: block;
+				padding: 14dp 28dp;
+				border-right: 4dp #ffffff00;
+				text-align: right;
+				cursor: pointer;
+				color: #ffffffb0;
+			}
+
+			.item.chosen
+			{
+				color: #ffffff;
+				border-right-color: #e8bf77;
+				background-color: #ffffff14;
+			}
+
+			.label
+			{
+				font-size: 44dp;
+				line-height: 54dp;
+				letter-spacing: 3dp;
+				font-weight: bold;
+			}
+
+			.note
+			{
+				font-size: 24dp;
+				line-height: 32dp;
+				color: #ffffff99;
+			}
+
+			.done .note { color: #45d043; }
+		</style>
+	</head>
+	<body>
+		<div id="name"><img id="logo"/><div class="small">RECOMPILED</div></div>
+		<div id="message"></div>
+		<div id="list"></div>
+	</body>
+</rml>
