@@ -47,11 +47,14 @@ foreach(target rmlui_core rmlui_debugger)
     endif()
 endforeach()
 
-add_executable(UTRecompiled src/ut/main.cpp src/ut/render.cpp src/ut/ap_client.cpp src/ut/ap_game.cpp src/ut/randomizer.cpp src/ut/smooth.cpp src/ut/aim.cpp
+# Add-ons of one's own, see src/ut/addon.h
+file(GLOB ADDON_SOURCES CONFIGURE_DEPENDS private/*.cpp)
+set_source_files_properties(${ADDON_SOURCES} PROPERTIES INCLUDE_DIRECTORIES ${CMAKE_SOURCE_DIR}/src/ut)
+
+add_executable(UTRecompiled ${ADDON_SOURCES} src/ut/main.cpp src/ut/render.cpp src/ut/ap_client.cpp src/ut/ap_game.cpp src/ut/randomizer.cpp src/ut/smooth.cpp src/ut/aim.cpp
     src/ut/menu.cpp src/ut/options.cpp src/ut/ui_bindings.cpp src/ut/features.cpp src/ut/hud.cpp src/ut/skip.cpp src/ut/text.cpp src/ut/enemies.cpp src/ut/dpad.cpp src/ut/hitch.cpp src/ut/debug.cpp src/ut/link_model.cpp src/ut/link_voice.cpp src/ut/stamina.cpp
     src/ut/extras.cpp
-    src/ut/bank.cpp
-    src/ut/people.cpp
+    src/ut/talk.cpp
     src/ut/visor.cpp
     src/ut/darkness.cpp
     src/ut/objects.cpp

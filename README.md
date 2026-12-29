@@ -32,7 +32,7 @@ Building, controls, menus and mods are described in [BUILDING_UT.md](BUILDING_UT
 * Code mods and texture packs. **Seam Hunter** comes with it, a mod that removes the lines between the tiles of paintings and
   other pictures. It can be turned off on the Mods page.
 * Three more mods come with it, all off until they are turned on there: **Gameplay Extras** (stamina, perfect dodges, walking
-  while aiming, a bank and a loan shark in the fabric shop, beds to sleep in, losing heart containers, debug info, each with its
+  while aiming, losing heart containers, debug info, each with its
   own switch),
   **Endless Pinwheel**, whose speed lasts until the pinwheel is used again, and **Gerudo**, who takes Link's place with her own
   voice and clothes in the color of the tunic.

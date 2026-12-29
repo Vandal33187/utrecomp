@@ -19,7 +19,7 @@ namespace ut {
 
     // frames put on screen, for UT_FPS
     // what's on in the mod Gameplay Extras (assets/gameplay_extras.rtz), set by mods_refresh()
-    inline std::atomic<bool> move_aim = false, stamina_on = false, dodge_on = false, hearts_on = false, short_death_on = false, bank_on = false, loans_on = false, sleep_on = false, info_on = false;
+    inline std::atomic<bool> move_aim = false, stamina_on = false, dodge_on = false, hearts_on = false, short_death_on = false, beds_on = false, info_on = false;
     inline std::atomic<int> hearts_lost = 1, hearts_kept = 3; // for each death, at least
     inline std::atomic<bool> pinwheel_on = false; // the mod in assets/endless_pinwheel.rtz
     bool walks_aiming(int within); // aim.cpp: the left stick is for walking in first person now

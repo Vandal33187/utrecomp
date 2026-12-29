@@ -1,5 +1,5 @@
 // The mod "Gameplay Extras" (assets/gameplay_extras.rtz): perfect dodges. The rest of it is in
-// stamina.cpp, bank.cpp, bed.cpp, hearts.cpp, aim.cpp (walking while aiming) and debug.cpp. ut::mods_refresh() puts its options into ut.h.
+// stamina.cpp, bed.cpp, hearts.cpp, aim.cpp (walking while aiming) and debug.cpp. ut::mods_refresh() puts its options into ut.h.
 //
 // Perfect dodges: a hop to the side or back is one if an attack reaches the place Link jumped from or is in while the hop
 // is new. For a moment enemies then only move in one of three frames, nothing hurts, and a swing goes for the nearest one.
@@ -10,6 +10,7 @@
 #include "librecomp/addresses.hpp"
 
 #include "ap.h"
+#include "addon.h"
 #include "game.h"
 #include "ut.h"
 
@@ -197,35 +198,6 @@ static void slow_time(uint8_t* rdram, uint32_t play, uint32_t link) {
     }
 }
 
-// A color over everything
-void game::draw_veil(uint8_t* rdram, uint32_t play, uint32_t color, int name) {
-    uint32_t camera = word(rdram, play + play_camera);
-    List list(rdram, play, 0x2D0);
-    if (camera < 0x80000000u || !list.room(0x200)) return;
-    Vec eye = vec(rdram, camera + 0x5C), ahead = normal(vec(rdram, camera + 0x50) - eye), right = normal(cross(ahead, { 0, 1, 0 })), up = cross(right, ahead);
-    uint32_t matrix = list.take(64), corners = list.take(64);
-    write_matrix(rdram, matrix, { right * 0.02f, up * 0.02f, ahead * -0.02f, eye + ahead * 40 });
-    ut::name_matrix(matrix, name, true);
-    for (int i = 0; i < 4; i++) {
-        uint32_t corner = corners + i * 16;
-        MEM_H(0, at(corner)) = i & 1 ? 9000 : -9000;
-        MEM_H(2, at(corner)) = i & 2 ? 9000 : -9000;
-        MEM_W(4, at(corner)) = 0;
-        MEM_W(8, at(corner)) = 0;
-        MEM_W(12, at(corner)) = (int32_t)color;
-    }
-    list.add(0xE7000000, 0);
-    list.add(0xE3000A01, 0);
-    list.add(0xE200001C, 0x00504240);
-    list.add(0xFCFFFFFF, 0xFFFE793C);
-    list.add(0xD9000000, 0x00200004);
-    list.add(0xDA380003, matrix);
-    list.add(0x01004008, corners);
-    list.add(0x06000204, 0x00020604);
-    list.add(0xE7000000, 0);
-    list.done();
-}
-
 // ---- hooks ----
 
 // Before Link does anything
@@ -234,9 +206,18 @@ extern "C" void ut_extras_update(uint8_t* rdram, const recomp_context* ctx, gpr 
     pinwheel_frame(rdram, (uint32_t)play, (uint32_t)link);
     keep_safe(rdram, (uint32_t)link);
     slow_time(rdram, (uint32_t)play, (uint32_t)link);
-    bank_frame(rdram, ctx, (uint32_t)play, (uint32_t)link);
     bed_frame(rdram, ctx, (uint32_t)play, (uint32_t)link);
     hearts_frame(rdram, ctx, (uint32_t)play, (uint32_t)link);
+    for (ut::Addon* addon : ut::addons()) {
+        if (addon->on && addon->frame) addon->frame(rdram, ctx, (uint32_t)play, (uint32_t)link);
+    }
+}
+
+// Before somebody does anything
+extern "C" void ut_actor_update(uint8_t* rdram, uint32_t actor) {
+    for (ut::Addon* addon : ut::addons()) {
+        if (addon->on && addon->actor) addon->actor(rdram, actor);
+    }
 }
 
 // After an actor was drawn, behind Link everything of ours is
@@ -244,9 +225,9 @@ extern "C" void ut_extras_draw(uint8_t* rdram, const recomp_context* ctx, uint32
     if (word(rdram, play + play_link) != actor) return;
     visor_draw(rdram, play);
     pinwheel_draw(rdram, ctx, play, actor);
-    bank_draw(rdram, ctx, play);
-    shark_draw(rdram, ctx, play);
+    for (ut::Addon* addon : ut::addons()) {
+        if (addon->on && addon->draw) addon->draw(rdram, ctx, play);
+    }
     look_for_attacks(rdram, ctx, play, actor);
-    bed_draw(rdram, play);
     hearts_draw(rdram, ctx, play, actor);
 }

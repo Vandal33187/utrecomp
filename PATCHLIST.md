@@ -54,3 +54,5 @@ What was wrong and what changed. Newest first.
 | Problem | Change | From |
 |---|---|---|
 | The death scene takes long | New option Short Death, on by default: the fade starts about a second after the last hit. Fairies still help | new |
+| The bank and the loan shark | Removed | new |
+| Sleeping in the Stellar Rest Chamber | Removed. The beds at the far end are "Too bright", those by the entrance "Too noisy" | new |

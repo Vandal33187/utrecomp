@@ -7,6 +7,7 @@
 #include <SDL.h>
 #include <nfd.h>
 
+#include "addon.h"
 #include "ap.h"
 #include "mods.h"
 #include "link_model.h"
@@ -108,7 +109,7 @@ void take_over_old_mods() {
 }
 void turn_on_old_mods() {
     if (!had_info && !had_move_aim) return;
-    for (const char* option : { "stamina", "dodge", "bank", "loans", "sleep", "death", "hearts" }) mods::set_mod_config_value(extras, option, uint32_t(1));
+    for (const char* option : { "stamina", "dodge", "beds", "death", "hearts" }) mods::set_mod_config_value(extras, option, uint32_t(1));
     mods::set_mod_config_value(extras, "move_aim", uint32_t(had_move_aim ? 0 : 1));
     mods::set_mod_config_value(extras, "info", uint32_t(had_info ? 0 : 1));
     had_info = had_move_aim = false;
@@ -121,9 +122,8 @@ struct Extra {
     const char* option;
     std::atomic<bool>& on;
     std::atomic<bool> chosen = false;
-} extra_switches[] = { { "stamina", ut::stamina_on }, { "dodge", ut::dodge_on }, { "move_aim", ut::move_aim }, { "bank", ut::bank_on },
-                       { "loans", ut::loans_on }, { "sleep", ut::sleep_on },     { "hearts", ut::hearts_on },
-                       { "death", ut::short_death_on }, { "info", ut::info_on } };
+} extra_switches[] = { { "stamina", ut::stamina_on }, { "dodge", ut::dodge_on }, { "move_aim", ut::move_aim },
+                       { "beds", ut::beds_on }, { "hearts", ut::hearts_on }, { "death", ut::short_death_on }, { "info", ut::info_on } };
 
 void apply_extras() {
     for (Extra& extra : extra_switches) extra.on = extras_on && extra.chosen;
@@ -154,6 +154,12 @@ void extras_disabled(mods::ModContext&, const mods::ModHandle&) {
 
 template <std::atomic<bool>& on> void switch_on(mods::ModContext&, const mods::ModHandle&) { on = true; }
 template <std::atomic<bool>& on> void switch_off(mods::ModContext&, const mods::ModHandle&) { on = false; }
+
+template <bool on> void switch_addon(mods::ModContext&, const mods::ModHandle& mod) {
+    for (ut::Addon* addon : ut::addons()) {
+        if (mod.manifest.mod_id == addon->mod) addon->on = on;
+    }
+}
 
 // Characters in place of Link, see link_model.cpp. The one turned on last is drawn, before those that are on by themselves.
 struct Character {
@@ -197,8 +203,13 @@ void ut::mods_register() {
     mods::ModContentType pinwheel{ .content_filename = "pinwheel.json", .allow_runtime_toggle = true, .on_enabled = switch_on<ut::pinwheel_on>,
                                    .on_disabled = switch_off<ut::pinwheel_on> };
     mods::ModContentType link{ .content_filename = "link.bin", .allow_runtime_toggle = true, .on_enabled = link_enabled, .on_disabled = link_disabled };
-    mods::register_mod_container_type("rtz", { mods::register_mod_content_type(textures), mods::register_mod_content_type(gameplay),
-                                               mods::register_mod_content_type(pinwheel), mods::register_mod_content_type(link) }, false);
+    std::vector<mods::ModContentTypeId> contents{ mods::register_mod_content_type(textures), mods::register_mod_content_type(gameplay),
+                                                  mods::register_mod_content_type(pinwheel), mods::register_mod_content_type(link) };
+    for (Addon* addon : addons()) {
+        mods::ModContentType content{ .content_filename = addon->content, .allow_runtime_toggle = true, .on_enabled = switch_addon<true>, .on_disabled = switch_addon<false> };
+        contents.push_back(mods::register_mod_content_type(content));
+    }
+    mods::register_mod_container_type("rtz", contents, false);
     take_over_old_mods();
     add_mods();
     add_own_mods();

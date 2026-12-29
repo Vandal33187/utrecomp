@@ -64,7 +64,7 @@ text = "    { void ut_ap_frame(uint8_t*, recomp_context*); void ut_autosave(uint
 [[patches.hook]]
 func = "Actor_UpdateAll"
 before_vram = 0x8002BA1C
-text = "    { void ut_ap_actor_begin(uint8_t*, gpr); ut_ap_actor_begin(rdram, ctx->r30); }"
+text = "    { void ut_ap_actor_begin(uint8_t*, gpr); ut_ap_actor_begin(rdram, ctx->r30); void ut_actor_update(uint8_t*, uint32_t); ut_actor_update(rdram, (uint32_t)ctx->r30); }"
 
 [[patches.hook]]
 func = "Actor_UpdateAll"
@@ -74,7 +74,7 @@ text = "    { void ut_ap_actor_end(uint8_t*); ut_ap_actor_end(rdram); }"
 [[patches.hook]]
 func = "Actor_UpdateAll"
 before_vram = 0x8002BD5C
-text = "    { void ut_ap_actor_begin(uint8_t*, gpr); ut_ap_actor_begin(rdram, ctx->r30); }"
+text = "    { void ut_ap_actor_begin(uint8_t*, gpr); ut_ap_actor_begin(rdram, ctx->r30); void ut_actor_update(uint8_t*, uint32_t); ut_actor_update(rdram, (uint32_t)ctx->r30); }"
 
 [[patches.hook]]
 func = "Actor_UpdateAll"
@@ -720,7 +720,7 @@ func = "ovl_player_actor_80832010"
 before_vram = 0x8083217C
 text = "    { float ut_run_speed(uint8_t*, gpr); ctx->f2.fl *= ut_run_speed(rdram, ctx->r17); }"
 
-# ---- The gameplay mods, see src/ut/extras.cpp, bank.cpp and pinwheel.cpp ----
+# ---- The gameplay mods, see src/ut/extras.cpp, talk.cpp and pinwheel.cpp ----
 
 [[patches.hook]]
 func = "ovl_player_actor_808315A8"
@@ -744,7 +744,7 @@ text = "    { int ut_pinwheel_use(uint8_t*, const recomp_context*, gpr, int); if
 [[patches.hook]]
 func = "func_800EC088"
 before_vram = 0x800EC190
-text = "    { void ut_bank_text(uint8_t*, uint32_t); ut_bank_text(rdram, (uint32_t)ctx->r16); }"
+text = "    { void ut_text_loaded(uint8_t*, uint32_t); ut_text_loaded(rdram, (uint32_t)ctx->r16); }"
 
 # The blur of the title screen lasts as long at any frame rate, see src/ut/smooth.cpp
 [[patches.hook]]
@@ -805,3 +805,12 @@ text = "    { void ut_start_picture(uint8_t*, gpr, int); ut_start_picture(rdram,
 func = "func_80083410"
 before_vram = 0x80083590
 text = "    ctx->r5 = MEM_W(0x6C, ctx->r29);"
+
+# An add-on can bring a merchant of its own to a rest room, see src/ut/talk.cpp
+[[patches.hook]]
+func = "ovl_En_Encount1_809F0820"
+text = "    { void ut_rest_room(uint8_t*); ut_rest_room(rdram); }"
+
+[[patches.hook]]
+func = "ovl_En_Encount1_809F08A8"
+text = "    { int ut_merchant(uint8_t*, uint32_t); if (ut_merchant(rdram, (uint32_t)ctx->r4)) return; }"

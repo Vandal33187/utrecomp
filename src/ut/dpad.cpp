@@ -43,7 +43,7 @@ constexpr uint32_t save_game_mode = save + 0xA4C;
 // Kept in the save, in the word of each scene's flags that nothing uses: the scene for each four places, the next one is for
 // the other age
 constexpr uint32_t save_scenes = save + 0x9C;
-constexpr int place_scenes[4] = { 8, 76, 2, 4 }; // 0 has the bank account and 6 the lost hearts
+constexpr int place_scenes[4] = { 8, 76, 2, 4 }; // 6 has the lost hearts; 0, 1 and 5 are for add-ons
 constexpr uint32_t registers = 0x8014A8C0;
 constexpr uint32_t play_alphas = 0x104F0 + 0x24C, pause_menu = 0x10768;
 constexpr uint32_t player_held_button = 0x154, player_action = 0x158, player_mask = 0x163;

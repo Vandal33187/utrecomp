@@ -36,3 +36,6 @@ __pycache__/
 
 .DS_Store
 mods/example/build/
+
+# Add-ons of one's own, see src/ut/addon.h
+/private/

@@ -2,6 +2,7 @@
 
 // The game's memory and functions, for the hooks of the gameplay mods
 
+#include <string>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -115,44 +116,26 @@ void play_sound(uint8_t* rdram, const recomp_context* ctx, uint32_t actor, int s
 bool dodged(); // after a perfect dodge, while everybody else is slow
 void dodge_starts(uint8_t* rdram, uint32_t link);
 void dodge_swing(uint8_t* rdram, uint32_t link);
-// people.cpp
-struct Person { // somebody with 15 limbs from the game's files
-    int object;
-    uint32_t skeleton;
-    int motions; // the object with them
-    uint32_t motion;
-    int name; // of the matrices
-    uint32_t first_color, second_color; // of the clothes
-    uint32_t head = 0, eyes = 0, sack = 0; // if it's another head than the skeleton's, its eyes, and what's on the back
-    uint32_t body = 0, moves = 0; // where they were loaded to
-    bool shown = false;
-};
-void draw_person(uint8_t* rdram, const recomp_context* ctx, uint32_t play, Person& person, bool here, Vec place, int yaw, int step);
-Vec shark_place();
-void shark_stand(Vec link);
-void shark_draw(uint8_t* rdram, const recomp_context* ctx, uint32_t play);
 // visor.cpp
 void visor_draw(uint8_t* rdram, uint32_t play);
 // darkness.cpp
 float brightness(uint8_t* rdram, uint32_t play, Vec place); // of the area, 0 to 1, less than 0 if it is not known
 // bed.cpp
 void bed_frame(uint8_t* rdram, const recomp_context* ctx, uint32_t play, uint32_t link);
-void bed_draw(uint8_t* rdram, uint32_t play);
-bool bed_sleeps();
-void draw_veil(uint8_t* rdram, uint32_t play, uint32_t color, int name); // extras.cpp, over everything
+std::string bed_text();
 // hearts.cpp
 void hearts_frame(uint8_t* rdram, const recomp_context* ctx, uint32_t play, uint32_t link);
 void hearts_draw(uint8_t* rdram, const recomp_context* ctx, uint32_t play, uint32_t link);
 void hearts_text(uint8_t* rdram, uint32_t play, int id); // of the bean seller
 bool hearts_shown(); // one is being lost
-// bank.cpp
+// talk.cpp
+constexpr int text_unused = 0x405F;
 uint32_t find_sign(uint8_t* rdram, uint32_t play, int params);
 uint32_t keep_sign(uint8_t* rdram, const recomp_context* ctx, uint32_t play, int params, bool wanted, Vec where, int facing_to); // isn't drawn
 bool asked(uint8_t* rdram, uint32_t play); // our text is there
-int chosen(uint8_t* rdram, const recomp_context* ctx, uint32_t play); // -1 without an answer yet
+std::string shown_text(uint8_t* rdram, uint32_t play); // what was loaded
+void show_text(uint8_t* rdram, uint32_t play, const std::string& now);
 void end_text(uint8_t* rdram, const recomp_context* ctx, uint32_t play);
-void bank_frame(uint8_t* rdram, const recomp_context* ctx, uint32_t play, uint32_t link);
-void bank_draw(uint8_t* rdram, const recomp_context* ctx, uint32_t play);
 // pinwheel.cpp
 void pinwheel_frame(uint8_t* rdram, uint32_t play, uint32_t link);
 float pinwheel_speed(uint8_t* rdram, uint32_t link); // how much faster than usual

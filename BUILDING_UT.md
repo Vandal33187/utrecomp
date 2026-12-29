@@ -100,12 +100,10 @@ textures the game uses, the file names start with the hash that goes into `rt64.
 game's own pictures in it, so don't share the file. `--table` also writes `src/ut/single_tiles.inc`.
 
 `assets/gameplay_extras.rtz` and `assets/endless_pinwheel.rtz` hold nothing but a name and options, what they do is in
-`src/ut/`: `stamina.cpp`, `extras.cpp` (perfect dodges, heart containers), `bank.cpp`, `people.cpp`, `bed.cpp`, `pinwheel.cpp`
-and `aim.cpp`.
+`src/ut/`: `stamina.cpp`, `extras.cpp` (perfect dodges, heart containers), `bed.cpp`, `pinwheel.cpp` and `aim.cpp`.
 `assets/gerudo.rtz` puts a Gerudo in place of Link. `tools/game_character.py` makes it, and it only has numbers: which model of
 the ROM she is, where on Link's limbs hers go, and which of the game's sounds replace his voice.
-The people and the pinwheel are loaded from the ROM. The bank's account is kept in two words of the save file that the game
-doesn't use.
+The pinwheel is loaded from the ROM. Mods of your own that need code go in a folder `private/`, see `src/ut/addon.h`.
 
 `tools/upscale_textures.py` makes a texture pack with sharper textures out of a texture dump, on the graphics card. Such a pack
 contains the game's art, so everybody has to make their own.
