@@ -44,6 +44,7 @@ namespace ut {
         bool background_input = false;
         bool autosave = false;
         bool launcher = false; // at every start, not only until the ROM is there
+        bool update_check = true; // in the launcher
         bool put_away_now = false; // offered without waiting
         bool hold_b_for_text = false;
         bool show_extra_items = true; // on the HUD

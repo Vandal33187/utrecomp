@@ -174,6 +174,7 @@ static void save_settings() {
     j["background_input"] = settings.background_input;
     j["autosave"] = settings.autosave;
     j["launcher"] = settings.launcher;
+    j["update_check"] = settings.update_check;
     j["put_away_now"] = settings.put_away_now;
     j["hold_b_for_text"] = settings.hold_b_for_text;
     j["show_extra_items"] = settings.show_extra_items;
@@ -238,6 +239,7 @@ static void load_settings() {
             settings.background_input = j.value("background_input", settings.background_input);
             settings.autosave = j.value("autosave", settings.autosave);
             settings.launcher = j.value("launcher", settings.launcher);
+            settings.update_check = j.value("update_check", settings.update_check);
             settings.put_away_now = j.value("put_away_now", settings.put_away_now);
             settings.hold_b_for_text = j.value("hold_b_for_text", settings.hold_b_for_text);
             settings.show_extra_items = j.value("show_extra_items", settings.show_extra_items);

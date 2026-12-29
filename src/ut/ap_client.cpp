@@ -71,6 +71,33 @@ public:
             throw;
         }
     }
+    // Only a page, over a secure connection
+    static std::string get_page(const std::string& host, const std::string& path, const std::atomic_bool& cancel) {
+        WebSocket page(host, cancel);
+        page.write_all("GET " + path + " HTTP/1.0\r\nHost: " + host + "\r\nUser-Agent: UTRecompiled\r\nAccept: */*\r\n\r\n");
+        size_t body = std::string::npos, size = std::string::npos;
+        while (body == std::string::npos || page.input.size() - body < size) {
+            if (page.input.size() > (4 << 20)) throw std::runtime_error("the page is too big");
+            page.wait_or_throw(POLLIN);
+            char chunk[16384];
+            int n;
+            try {
+                n = page.read_some(chunk, sizeof(chunk));
+            } catch (const std::exception&) {
+                if (body == std::string::npos || size != std::string::npos) throw;
+                break; // without a length this is the end
+            }
+            if (n > 0) page.input.append(chunk, n);
+            if (body == std::string::npos && (body = page.input.find("\r\n\r\n")) != std::string::npos) {
+                std::string head = page.input.substr(0, body);
+                body += 4;
+                if (head.compare(0, 7, "HTTP/1.") != 0 || head.compare(8, 4, " 200") != 0) throw std::runtime_error("the answer was " + head.substr(0, head.find('\r')));
+                std::transform(head.begin(), head.end(), head.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (size_t at = head.find("\ncontent-length:"); at != std::string::npos) size = std::strtoul(head.c_str() + at + 16, nullptr, 10);
+            }
+        }
+        return page.input.substr(body);
+    }
     ~WebSocket() { cleanup(); }
     WebSocket(const WebSocket&) = delete;
 
@@ -98,6 +125,16 @@ public:
     }
 
 private:
+    WebSocket(const std::string& host, const std::atomic_bool& cancel) : cancel(cancel) {
+        try {
+            open(host, "443");
+            start_tls(host);
+        } catch (...) {
+            cleanup();
+            throw;
+        }
+    }
+
     const std::atomic_bool& cancel;
     socket_t fd = INVALID_SOCKET;
     SSL_CTX* ctx = nullptr;
@@ -708,6 +745,11 @@ void ap::send_checks(const std::vector<int>& locations) {
     if (!fresh.empty() && s.status == Status::Connected) {
         queue({ { "cmd", "LocationChecks" }, { "locations", fresh } });
     }
+}
+
+std::string ap::https_get(const std::string& host, const std::string& path) {
+    static const std::atomic_bool never = false;
+    return WebSocket::get_page(host, path, never);
 }
 
 void ap::send_goal() {

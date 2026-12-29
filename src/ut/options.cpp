@@ -114,6 +114,9 @@ const std::vector<Option>& ut::general_options() {
         out.push_back(toggle("Launcher at Start",
                              "Shows the launcher every time. Without it, the game starts right away once its ROM is there.",
                              &Settings::launcher));
+        out.push_back(toggle("Check for Updates",
+                             "The launcher asks GitHub if there's a newer version of the port and shows it in its list. Nothing about you is sent.",
+                             &Settings::update_check));
         out.push_back(toggle("Instant Put Away",
                              "The A button offers <b>Put Away</b> as soon as it has nothing else to do. Otherwise that takes a second.",
                              &Settings::put_away_now));

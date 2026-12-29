@@ -39,5 +39,6 @@ namespace ap {
 
     // messages on screen
     bool plays_file(); // the randomizer has a say in the file that's played
+    std::string https_get(const std::string& host, const std::string& path); // waits for it, throws std::runtime_error
     void notify(const std::string& text, bool keep = true); // keep: also in the list on the Randomizer page
 }

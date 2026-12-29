@@ -31,6 +31,8 @@ itself. An already patched ROM, a `.zip` with the files and dropping them on the
 to the program or behind its name on the command line. This is only needed once, the patched ROM is kept next to the saves in
 `~/.local/share/UTRecompiled/`. After that the game starts right away, unless **Launcher at Start** is on in the settings.
 
+With newer changes on GitHub than the version was built from, the launcher shows **Update Available** (`src/ut/update.cpp`,
+setting **Check for Updates**).
 It's in `src/ut/setup.cpp` (files and patching), `src/ui/ui_launcher.cpp` and `assets/launcher.rml`.
 
 ## Controls

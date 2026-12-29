@@ -1,0 +1,10 @@
+# The commit the port is built from, for the launcher's update check. Empty without git.
+execute_process(COMMAND git rev-parse HEAD WORKING_DIRECTORY ${SOURCE} OUTPUT_VARIABLE commit OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+set(text "#pragma once\n#define UT_BUILD_COMMIT \"${commit}\"\n")
+set(old "")
+if (EXISTS ${OUT})
+    file(READ ${OUT} old)
+endif()
+if (NOT text STREQUAL old)
+    file(WRITE ${OUT} "${text}")
+endif()

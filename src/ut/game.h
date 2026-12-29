@@ -111,6 +111,7 @@ struct List {
 
 // extras.cpp
 uint32_t load_object(uint8_t* rdram, const recomp_context* ctx, int id); // from the ROM into memory of its own, 0 if there's none
+uint32_t load_rom(uint8_t* rdram, const recomp_context* ctx, uint32_t from, uint32_t size); // the same with a part of a file
 uint32_t spawn(uint8_t* rdram, const recomp_context* ctx, uint32_t play, int id, Vec pos, int yaw, int params);
 void play_sound(uint8_t* rdram, const recomp_context* ctx, uint32_t actor, int sound);
 bool dodged(); // after a perfect dodge, while everybody else is slow

@@ -8,6 +8,7 @@
 #include "../ut/menu.h"
 #include "../ut/settings.h"
 #include "../ut/setup.h"
+#include "../ut/update.h"
 #include "recomp_ui.h"
 #include "ui_assets.h"
 #include "ui_booklet.h"
@@ -54,6 +55,10 @@ namespace {
         out.push_back({ "Settings", "", false, [] { recompui::open_overlay(ut::tab_general); } });
         out.push_back({ "Mods", "", false, [] { recompui::open_overlay(ut::tab_mods); } });
         out.push_back({ "Instruction Booklet", "", false, recompui::open_booklet });
+        if (int changes = ut::settings.update_check ? ut::newer_changes() : 0; changes > 0) {
+            out.push_back({ "Update Available", std::to_string(changes) + (changes == 1 ? " change" : " changes") + " on GitHub, opens the page", false,
+                            [] { ut::post(ut::open_project_page); } });
+        }
         out.push_back({ "Exit", "", false, [] { ut::post(ut::quit); } });
         return out;
     }
@@ -138,7 +143,9 @@ void recompui::update_launcher() {
     }
     pressed = -1;
 
+    if (ut::settings.update_check) ut::look_for_update();
     ut::Setup setup = ut::setup_state();
+    std::string was = chosen < static_cast<int>(items.size()) ? items[chosen].label : "";
     items = wanted_items(setup);
     std::string rml;
     for (size_t i = 0; i < items.size(); i++) {
@@ -149,8 +156,16 @@ void recompui::update_launcher() {
     }
     if (rml != shown_items) {
         // on to the file that's still missing, or to the start
-        if (setup.ready || setup.rom == setup.patch) chosen = 0;
-        else chosen = setup.rom ? 1 : 0;
+        static int last_files = -1;
+        int files = setup.ready * 4 + setup.rom * 2 + setup.patch;
+        if (files != last_files || shown_items.empty()) {
+            chosen = !setup.ready && setup.rom && !setup.patch ? 1 : 0;
+        } else { // something else is new in the list
+            for (size_t i = 0; i < items.size(); i++) {
+                if (items[i].label == was) chosen = static_cast<int>(i);
+            }
+        }
+        last_files = files;
         shown_items = rml;
         list->SetInnerRML(rml);
     }

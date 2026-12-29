@@ -55,6 +55,7 @@ add_executable(UTRecompiled ${ADDON_SOURCES} src/ut/main.cpp src/ut/render.cpp s
     src/ut/menu.cpp src/ut/options.cpp src/ut/ui_bindings.cpp src/ut/features.cpp src/ut/hud.cpp src/ut/skip.cpp src/ut/text.cpp src/ut/enemies.cpp src/ut/dpad.cpp src/ut/hitch.cpp src/ut/debug.cpp src/ut/link_model.cpp src/ut/link_voice.cpp src/ut/stamina.cpp
     src/ut/extras.cpp
     src/ut/talk.cpp
+    src/ut/update.cpp
     src/ut/visor.cpp
     src/ut/darkness.cpp
     src/ut/objects.cpp
@@ -99,6 +100,12 @@ set_target_properties(UTRecompiled PROPERTIES ENABLE_EXPORTS ON)
 
 find_package(SDL2 REQUIRED)
 find_package(Threads REQUIRED)
+# For the launcher's update check
+add_custom_target(build_commit COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -DOUT=${CMAKE_BINARY_DIR}/commit/build_commit.h
+    -P ${CMAKE_SOURCE_DIR}/tools/cmake/build_commit.cmake BYPRODUCTS ${CMAKE_BINARY_DIR}/commit/build_commit.h)
+add_dependencies(UTRecompiled build_commit)
+set_source_files_properties(src/ut/update.cpp PROPERTIES INCLUDE_DIRECTORIES ${CMAKE_BINARY_DIR}/commit)
+
 find_package(OpenSSL REQUIRED)
 target_link_libraries(UTRecompiled PRIVATE RecompiledFuncs librecomp ultramodern rt64 nfd RmlUi::Core SDL2::SDL2 Threads::Threads
     OpenSSL::SSL OpenSSL::Crypto

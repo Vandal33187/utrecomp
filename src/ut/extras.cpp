@@ -27,7 +27,11 @@ recomp_func_t actor_sound; // (actor, sound)
 
 uint32_t game::load_object(uint8_t* rdram, const recomp_context* ctx, int id) {
     constexpr uint32_t table = 0x8010CEF8;
-    uint32_t from = word(rdram, table + id * 8), size = word(rdram, table + id * 8 + 4) - from;
+    uint32_t from = word(rdram, table + id * 8);
+    return load_rom(rdram, ctx, from, word(rdram, table + id * 8 + 4) - from);
+}
+
+uint32_t game::load_rom(uint8_t* rdram, const recomp_context* ctx, uint32_t from, uint32_t size) {
     void* block = recomp::alloc(rdram, size + 16);
     if (block == nullptr) return 0;
     uint32_t to = 0x80000000u + (((uint32_t)((uint8_t*)block - rdram) + 15) & ~15u);
