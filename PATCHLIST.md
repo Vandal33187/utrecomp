@@ -48,6 +48,7 @@ What was wrong and what changed. Newest first.
 | Posters and arrows on walls blocked the camera from behind | Their backs aren't drawn | hack |
 | A gap between the map and its frame | The frame's edge is raised to close it | hack |
 | Pieces of the stronghold's hall came and went with the camera, with a black panel in the balcony doorway | All pieces are drawn, except the panel | hack |
+| C up did nothing in the shops | First person works there too | hack |
 | Seams in paintings, signs and other things | The mod Seam Hunter | hack |
 
 ### Gameplay Extras (mod)

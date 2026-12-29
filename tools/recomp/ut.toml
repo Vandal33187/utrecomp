@@ -814,3 +814,16 @@ text = "    { void ut_rest_room(uint8_t*); ut_rest_room(rdram); }"
 [[patches.hook]]
 func = "ovl_En_Encount1_809F08A8"
 text = "    { int ut_merchant(uint8_t*, uint32_t); if (ut_merchant(rdram, (uint32_t)ctx->r4)) return; }"
+
+# ---- First person in the shops ----
+
+# The shops have the type of Ocarina of Time's, whose view is fixed: C up does nothing there but the sound for an error
+[[patches.hook]]
+func = "ovl_player_actor_80836858"
+before_vram = 0x80836924
+text = "    if (ctx->r2 == 0x10) ctx->r2 = 0;"
+
+[[patches.hook]]
+func = "func_800AB690"
+before_vram = 0x800ACED4
+text = "    goto L_800AC4C4;"
